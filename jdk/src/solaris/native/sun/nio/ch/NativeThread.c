@@ -41,6 +41,11 @@
   #include <thread.h>
   #include <signal.h>
   #define INTERRUPT_SIGNAL (SIGRTMAX - 2)
+#elif defined(IRIX)
+  #include <pthread.h>
+  #include <signal.h>
+  /* Also defined in net/irix_close.c */
+  #define INTERRUPT_SIGNAL (SIGRTMAX - 2)
 #elif _ALLBSD_SOURCE
   #include <pthread.h>
   #include <signal.h>

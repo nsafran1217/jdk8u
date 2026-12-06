@@ -168,6 +168,10 @@ Display * dpy = NULL;
 
 static void DestroyXIMCallback(XIM, XPointer, XPointer);
 static void OpenXIMCallback(Display *, XPointer, XPointer);
+#ifdef IRIX
+/* In IRIX's libX11, but its X11R6.3 <X11/Xlib.h> has no prototype */
+extern char *XSetIMValues(XIM, ...);
+#endif
 /* Solaris XIM Extention */
 #define XNCommitStringCallback "commitStringCallback"
 static void CommitStringCallback(XIC, XPointer, XPointer);

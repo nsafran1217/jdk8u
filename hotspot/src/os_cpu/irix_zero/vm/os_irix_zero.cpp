@@ -58,8 +58,9 @@
 #include "utilities/vmError.hpp"
 
 address os::current_stack_pointer() {
-  address dummy = (address) &dummy;
-  return dummy;
+  // Not "address dummy = (address) &dummy; return dummy;": GCC compiles returning a local's
+  // address to "return 0", and every stack check then sees an overflow (as JDK 25's Zero).
+  return (address) __builtin_frame_address(0);
 }
 
 frame os::get_sender_for_C_frame(frame* fr) {

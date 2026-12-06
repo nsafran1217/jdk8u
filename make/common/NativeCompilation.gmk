@@ -132,6 +132,8 @@ define add_native_source
   endif
 endef
 
+IRIX_COMPAT_DIR := $(JDK_TOPDIR)/src/irix/native/libirixcompat
+
 define SetupNativeCompilation
   # param 1 is for example BUILD_MYPACKAGE
   # param 2,3,4,5,6,7,8 are named args.
@@ -299,6 +301,14 @@ define SetupNativeCompilation
     $1_SRCS := $$(filter-out $$($1_SRC_EXCLUDES),$$($1_SRCS))
   endif
 
+  # IRIX: the libc compatibility layer (printf with C99 modifiers, strnlen, setenv, dladdr,
+  # ...): irix_compat.h is force-included everywhere, and every binary gets its own (weak,
+  # hidden) copy of irix_compat.c. Not for build-host tools (CC := $(BUILD_CC)).
+  ifeq ($(OPENJDK_TARGET_OS)+$$(filter $(BUILD_CC),$$($1_CC)), irix+)
+    $1_IRIX_COMPAT := true
+    $1_SRCS += $(IRIX_COMPAT_DIR)/irix_compat.c
+  endif
+
   # Calculate the expected output from compiling the sources (sort to remove duplicates. Also provides
   # a reproducable order on the input files to the linker).
   $1_EXPECTED_OBJS:=$$(sort $$(addprefix $$($1_OBJECT_DIR)/,$$(patsubst %.cpp,%$(OBJ_SUFFIX),$$(patsubst %.c,%$(OBJ_SUFFIX),$$(patsubst %.m,%$(OBJ_SUFFIX),$$(patsubst %.s,%$(OBJ_SUFFIX),$$(notdir $$($1_SRCS))))))))
@@ -387,6 +397,11 @@ define SetupNativeCompilation
   # Add sys root specific cflags last
   $1_EXTRA_CFLAGS += $(SYSROOT_CFLAGS)
   $1_EXTRA_CXXFLAGS += $(SYSROOT_CFLAGS)
+
+  ifeq ($$($1_IRIX_COMPAT), true)
+    $1_EXTRA_CFLAGS += -include $(IRIX_COMPAT_DIR)/irix_compat.h
+    $1_EXTRA_CXXFLAGS += -include $(IRIX_COMPAT_DIR)/irix_compat.h
+  endif
 
   # Now call add_native_source for each source file we are going to compile.
   $$(foreach p,$$($1_SRCS), \
@@ -540,6 +555,12 @@ define SetupNativeCompilation
       endif # ENABLE_DEBUG_SYMBOLS
     endif # $1_DEBUG_SYMBOLS
   endif # !STATIC_LIBRARY
+
+  ifeq ($$($1_IRIX_COMPAT)+$$(if $$($1_LIBRARY),lib), true+lib)
+    # GCC's IRIX specs don't link libc into -shared objects. Last, so that libpthread,
+    # where a library NEEDs it, comes before libc (its symbols must win over libc's).
+    $1_EXTRA_LDFLAGS_SUFFIX += -lpthread -lc
+  endif
 
   ifneq (,$$($1_LIBRARY))
     # Generating a dynamic library.

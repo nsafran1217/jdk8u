@@ -44,7 +44,7 @@
 #include <sys/types.h>
 
 #ifndef _WIN32
-#if !defined(__linux__) && !defined(_ALLBSD_SOURCE)
+#if !defined(__linux__) && !defined(_ALLBSD_SOURCE) && !defined(IRIX)
 #include <sys/systm.h>
 #endif /* __linux__ || _ALLBSD_SOURCE */
 #include <sys/param.h>

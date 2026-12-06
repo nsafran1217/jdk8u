@@ -117,6 +117,7 @@ julong os::Irix::_physical_memory = 0;
 pthread_t os::Irix::_main_thread;
 int os::Irix::_page_size = -1;
 int os::Irix::_dev_zero_fd = -1;
+int (*os::Irix::_clock_gettime)(clockid_t, struct timespec *) = NULL;
 
 static jlong initial_time_count=0;
 
@@ -275,6 +276,10 @@ bool os::Irix::is_primordial_thread() {
   bool is_stack = false;
   int dummy;
   return mapping_containing((address)&dummy, &bottom, &size, &is_stack) && is_stack;
+}
+
+bool os::is_primordial_thread(void) {
+  return os::Irix::is_primordial_thread();
 }
 
 // The current thread's stack: [*base - *size, *base). No pthread_getattr_np on IRIX: the /proc

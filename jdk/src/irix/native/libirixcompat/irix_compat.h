@@ -70,6 +70,15 @@ int vprintf(const char *, va_list) __asm__("irix_vprintf");
 int vfprintf(struct __file_s *, const char *, va_list) __asm__("irix_vfprintf");
 int vsprintf(char *, const char *, va_list) __asm__("irix_vsprintf");
 int vsnprintf(char *, size_t, const char *, va_list) __asm__("irix_vsnprintf");
+#ifdef __cplusplus
+}
+#endif
+/* Now, so that FILE is struct __file_s: a file that defines _POSIX_SOURCE before it includes
+   <stdio.h> (libpng) would get an untagged FILE, and conflicting types for the above. */
+#include <stdio.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /* IRIX's <unistd.h> declares _exit without noreturn; HotSpot redeclares it
    [[noreturn]], which must then be on the first declaration. */

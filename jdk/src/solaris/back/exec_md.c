@@ -30,8 +30,8 @@
 #include "sys.h"
 #include "util.h"
 
-#if defined(LINUX) || defined(_ALLBSD_SOURCE) || defined(AIX)
-  /* Linux, BSD, AIX */
+#if defined(LINUX) || defined(_ALLBSD_SOURCE) || defined(AIX) || defined(IRIX)
+  /* Linux, BSD, AIX, IRIX */
   #define FORK() fork()
 #else
   /* Solaris (make sure we always get the POSIX-specified behavior) */

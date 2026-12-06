@@ -86,7 +86,10 @@ final class UNIXProcess extends Process {
 
         SOLARIS(LaunchMechanism.POSIX_SPAWN, LaunchMechanism.FORK),
 
-        AIX(LaunchMechanism.POSIX_SPAWN, LaunchMechanism.FORK);
+        AIX(LaunchMechanism.POSIX_SPAWN, LaunchMechanism.FORK),
+
+        // IRIX has no posix_spawn(3); fork(2) + exec (UNIXProcess_md.c)
+        IRIX(LaunchMechanism.FORK);
 
         final LaunchMechanism defaultLaunchMechanism;
         final Set<LaunchMechanism> validLaunchMechanisms;
@@ -105,6 +108,7 @@ final class UNIXProcess extends Process {
                     // fall through...
                 case LINUX:
                 case AIX:
+                case IRIX:      // computed at class init; not used (FORK only)
                     return javahome + "/lib/" + osArch + "/jspawnhelper";
 
                 case BSD:
@@ -160,6 +164,7 @@ final class UNIXProcess extends Process {
             if (osName.contains("OS X")) { return BSD; }
             if (osName.equals("SunOS")) { return SOLARIS; }
             if (osName.equals("AIX")) { return AIX; }
+            if (osName.startsWith("IRIX")) { return IRIX; }     // "IRIX64" (uname)
 
             throw new Error(osName + " is not a supported OS platform.");
         }

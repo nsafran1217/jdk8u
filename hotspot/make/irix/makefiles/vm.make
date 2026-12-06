@@ -316,6 +316,9 @@ else
   LIBJVM_MAPFILE$(LDNOMAP) = mapfile_reorder
   LFLAGS_VM$(LDNOMAP)      += $(MAPFLAG:FILENAME=$(LIBJVM_MAPFILE))
   LFLAGS_VM                += $(SONAMEFLAG:SONAME=$(LIBJVM))
+  # An undefined symbol only shows when rld loads libjvm ("unresolvable symbol"): fail the
+  # link instead.
+  LFLAGS_VM                += -Wl,--no-undefined
 
   # JVM is statically linked with libgcc[_s] and libstdc++; this is needed to
   # get around library dependency and compatibility issues. Must use gcc not

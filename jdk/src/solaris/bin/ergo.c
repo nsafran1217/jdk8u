@@ -50,6 +50,12 @@
 
 #include "ergo.h"
 
+#ifdef IRIX
+/* IRIX's sysconf has neither _SC_NPROCESSORS_CONF nor _SC_PHYS_PAGES: ask sysmp(2), as
+   os_irix.cpp does. */
+#include <sys/sysmp.h>
+#endif
+
 /* Dispatch to the platform-specific definition of "server-class" */
 jboolean
 ServerClassMachine(void) {
@@ -71,7 +77,11 @@ ServerClassMachine(void) {
 /* Ask the OS how many processors there are. */
 static unsigned long
 physical_processors(void) {
+#ifdef IRIX
+  const unsigned long sys_processors = (unsigned long) sysmp(MP_NAPROCS);
+#else
   const unsigned long sys_processors = sysconf(_SC_NPROCESSORS_CONF);
+#endif
   JLI_TraceLauncher("sysconf(_SC_NPROCESSORS_CONF): %lu\n", sys_processors);
   return sys_processors;
 }
@@ -100,7 +110,14 @@ ServerClassMachineImpl(void) {
 /* Compute physical memory by asking the OS */
 uint64_t
 physical_memory(void) {
+#ifdef IRIX
+  /* MPSA_RMINFO, not MPSA_RMINFO64 (os_irix.cpp: QuickTransit kills the 64-bit request). */
+  struct rminfo info;
+  const uint64_t pages     = (sysmp(MP_SAGET, MPSA_RMINFO, (char *) &info, sizeof(info)) == 0)
+                             ? (uint64_t) info.physmem : 0;
+#else
   const uint64_t pages     = (uint64_t) sysconf(_SC_PHYS_PAGES);
+#endif
   const uint64_t page_size = (uint64_t) sysconf(_SC_PAGESIZE);
   const uint64_t result    = pages * page_size;
 # define UINT64_FORMAT "%" PRIu64

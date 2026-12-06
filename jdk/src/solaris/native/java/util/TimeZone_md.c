@@ -780,6 +780,38 @@ tzerr:
 
 #endif /* defined(_AIX) */
 
+#if defined(IRIX)
+/* IRIX keeps the system default time zone as a "TZ=..." line in /etc/TIMEZONE (from the
+   JDK 25 IRIX port). */
+static const char *ETC_TIMEZONE_FILE = "/etc/TIMEZONE";
+
+static char *
+getPlatformTimeZoneID()
+{
+    FILE *fp;
+    char *tz = NULL;
+    const char *tz_key = "TZ=";
+    char line[256];
+    size_t tz_key_len = strlen(tz_key);
+
+    if ((fp = fopen(ETC_TIMEZONE_FILE, "r")) != NULL) {
+        while (fgets(line, sizeof(line), fp) != NULL) {
+            char *p = strchr(line, '\n');
+            if (p != NULL) {
+                *p = '\0';
+            }
+            if (0 == strncmp(line, tz_key, tz_key_len)) {
+                tz = strdup(line + tz_key_len);
+                break;
+            }
+        }
+        (void) fclose(fp);
+    }
+
+    return tz;
+}
+#endif /* defined(IRIX) */
+
 /*
  * findJavaTZ_md() maps platform time zone ID to Java time zone ID
  * using <java_home>/lib/tzmappings. If the TZ value is not found, it

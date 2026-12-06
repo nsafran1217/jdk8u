@@ -65,6 +65,8 @@ public class DefaultFileSystemProvider {
             return createProvider("sun.nio.fs.MacOSXFileSystemProvider");
         if (osname.equals("AIX"))
             return createProvider("sun.nio.fs.AixFileSystemProvider");
+        if (osname.startsWith("IRIX"))      // "IRIX64" (uname)
+            return createProvider("sun.nio.fs.IrixFileSystemProvider");
         throw new AssertionError("Platform not recognized");
     }
 }

@@ -50,6 +50,11 @@ ifeq ($(OPENJDK_TARGET_OS), aix)
   LIBNET_SRC_DIRS += $(JDK_TOPDIR)/src/aix/native/java/net/
 endif
 
+ifeq ($(OPENJDK_TARGET_OS), irix)
+  # irix_close.c: linux_close.c with a close/dup2 that keeps signalling blocked threads
+  LIBNET_SRC_DIRS += $(JDK_TOPDIR)/src/irix/native/java/net/
+endif
+
 ifeq ($(OPENJDK_TARGET_OS), windows)
   LIBNET_EXCLUDE_FILES += PlainSocketImpl.c PlainDatagramSocketImpl.c SdpSupport.c
 else
@@ -73,6 +78,7 @@ $(eval $(call SetupNativeCompilation,BUILD_LIBNET, \
     LDFLAGS_SUFFIX_macosx := -ljvm -ljava, \
     LDFLAGS_SUFFIX_solaris := -ljvm -ljava -lnsl -lsocket $(LIBDL) -lc, \
     LDFLAGS_SUFFIX_linux := $(LIBDL) -ljvm -lpthread -ljava, \
+    LDFLAGS_SUFFIX_irix := $(LIBDL) -ljvm -lpthread -ljava, \
     LDFLAGS_SUFFIX_aix := $(LIBDL) -ljvm -ljava,\
     LDFLAGS_SUFFIX_windows := ws2_32.lib jvm.lib secur32.lib iphlpapi.lib \
         delayimp.lib $(WIN_JAVA_LIB) advapi32.lib \

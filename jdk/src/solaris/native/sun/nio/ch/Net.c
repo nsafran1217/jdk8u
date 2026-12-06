@@ -55,7 +55,9 @@
   #endif
 #endif
 
-#if defined(_ALLBSD_SOURCE) || defined(_AIX)
+/* IRIX: IPv6 multicast is IPV6_JOIN_GROUP, and there is no source-specific multicast (no
+   group_source_req, ip_mreq_source): those calls return IOS_UNAVAILABLE, as on macOS. */
+#if defined(_ALLBSD_SOURCE) || defined(_AIX) || defined(IRIX)
 
 #ifndef IP_BLOCK_SOURCE
 
@@ -546,7 +548,7 @@ Java_sun_nio_ch_Net_joinOrDrop4(JNIEnv *env, jobject this, jboolean join, jobjec
         optval = (void*)&mreq;
         optlen = sizeof(mreq);
     } else {
-#ifdef MACOSX
+#if defined(MACOSX) || defined(IRIX)
         /* no IPv4 include-mode filtering for now */
         return IOS_UNAVAILABLE;
 #else
@@ -587,7 +589,7 @@ JNIEXPORT jint JNICALL
 Java_sun_nio_ch_Net_blockOrUnblock4(JNIEnv *env, jobject this, jboolean block, jobject fdo,
                                     jint group, jint interf, jint source)
 {
-#ifdef MACOSX
+#if defined(MACOSX) || defined(IRIX)
     /* no IPv4 exclude-mode filtering for now */
     return IOS_UNAVAILABLE;
 #else
@@ -634,7 +636,7 @@ Java_sun_nio_ch_Net_joinOrDrop6(JNIEnv *env, jobject this, jboolean join, jobjec
         optval = (void*)&mreq6;
         optlen = sizeof(mreq6);
     } else {
-#ifdef MACOSX
+#if defined(MACOSX) || defined(IRIX)
         /* no IPv6 include-mode filtering for now */
         return IOS_UNAVAILABLE;
 #else
@@ -670,7 +672,7 @@ Java_sun_nio_ch_Net_blockOrUnblock6(JNIEnv *env, jobject this, jboolean block, j
                                     jbyteArray group, jint index, jbyteArray source)
 {
 #ifdef AF_INET6
-  #ifdef MACOSX
+  #if defined(MACOSX) || defined(IRIX)
     /* no IPv6 exclude-mode filtering for now */
     return IOS_UNAVAILABLE;
   #else

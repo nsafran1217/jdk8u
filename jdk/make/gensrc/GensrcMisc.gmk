@@ -73,6 +73,10 @@ ifneq ($(filter $(TOOLCHAIN_TYPE), gcc clang), )
   # Need to specify language since the template file has a non standard
   # extension.
   CPP_FLAGS += -x c
+  ifeq ($(OPENJDK_TARGET_OS), irix)
+    # The constants must agree with the native code, which sees irix_compat.h.
+    CPP_FLAGS += -include $(JDK_TOPDIR)/src/irix/native/libirixcompat/irix_compat.h
+  endif
 else ifeq ($(TOOLCHAIN_TYPE), microsoft)
   CPP_FLAGS += -nologo
 endif

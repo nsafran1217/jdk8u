@@ -63,6 +63,11 @@ public final class PortConfig {
                         // /usr/sbin/no -a | fgrep ephemeral
                         defaultLower = 32768;
                         defaultUpper = 65535;
+                    } else if (os.startsWith("IRIX")) {
+                        // IRIX picks anonymous ports above IPPORT_RESERVED (<netinet/in.h>),
+                        // randomized (systune inpcb_randomize_ports).
+                        defaultLower = 1024;
+                        defaultUpper = 65535;
                     } else {
                         throw new InternalError(
                             "sun.net.PortConfig: unknown OS");

@@ -92,6 +92,9 @@ void JLI_CmdToArgs(char *cmdline);
 #ifdef _AIX
 #define JLI_Lseek                       lseek
 #endif
+#ifdef IRIX
+#define JLI_Lseek                       lseek       /* off_t is 64-bit in N64 */
+#endif
 #endif /* _WIN32 */
 
 /*

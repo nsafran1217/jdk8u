@@ -31,6 +31,7 @@
 #include <sys/mman.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <errno.h>
 
 JNIEXPORT jboolean JNICALL
 Java_java_nio_MappedByteBuffer_isLoaded0(JNIEnv *env, jobject obj, jlong address,
@@ -40,6 +41,11 @@ Java_java_nio_MappedByteBuffer_isLoaded0(JNIEnv *env, jobject obj, jlong address
     int result = 0;
     int i = 0;
     void *a = (void *) jlong_to_ptr(address);
+#ifdef IRIX
+    /* IRIX has no mincore(2). isLoaded() is only a hint: say "not loaded" (as the JDK 25
+       IRIX port). */
+    return JNI_FALSE;
+#else
 #ifdef __linux__
     unsigned char *vec = (unsigned char *)malloc(numPages * sizeof(char));
 #else
@@ -66,6 +72,7 @@ Java_java_nio_MappedByteBuffer_isLoaded0(JNIEnv *env, jobject obj, jlong address
     }
     free(vec);
     return loaded;
+#endif /* IRIX */
 }
 
 
@@ -75,6 +82,14 @@ Java_java_nio_MappedByteBuffer_load0(JNIEnv *env, jobject obj, jlong address,
 {
     char *a = (char *)jlong_to_ptr(address);
     int result = madvise((caddr_t)a, (size_t)len, MADV_WILLNEED);
+#ifdef IRIX
+    /* IRIX 6.5's madvise knows MADV_DONTNEED and its private advice only: EINVAL for
+     * MADV_WILLNEED (kern/os/as/pas_mmapsubr.c, pas_madvise). It is only a hint, and
+     * MappedByteBuffer.load() touches every page after this anyway. */
+    if (result == -1 && errno == EINVAL) {
+        result = 0;
+    }
+#endif
     if (result == -1) {
         JNU_ThrowIOExceptionWithLastError(env, "madvise failed");
     }

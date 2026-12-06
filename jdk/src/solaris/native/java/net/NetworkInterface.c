@@ -47,6 +47,11 @@
 #include <stdio.h>
 #endif
 
+#if defined(IRIX)
+#include <sys/ioctl.h>
+#include <sys/sockio.h>     /* SIOCGIF* */
+#endif
+
 #if defined(_AIX)
 #include <sys/ioctl.h>
 #include <netinet/in6_var.h>
@@ -1351,6 +1356,163 @@ static int getFlags(int sock, const char *ifname, int *flags) {
 }
 
 #endif /* __linux__ */
+
+/** IRIX (from the JDK 25 IRIX port; IPv4 only) **/
+#if defined(IRIX)
+
+/*
+ * Opens a socket for further ioctl calls (IRIX: IPv4 sockets work for all
+ * interface ioctls).
+ */
+static int openSocketWithFallback(JNIEnv *env, const char *ifname) {
+    int sock;
+
+    if ((sock = socket(AF_INET, SOCK_DGRAM, 0)) < 0) {
+        NET_ThrowByNameWithLastError
+            (env, JNU_JAVANETPKG "SocketException", "IPV4 Socket creation failed");
+        return -1;
+    }
+    return sock;
+}
+
+/*
+ * Enumerates and returns all IPv4 interfaces (SIOCGIFCONF; IRIX's sockaddr has no
+ * sa_len, so the ifreq entries are fixed size).
+ */
+static netif *enumIPv4Interfaces(JNIEnv *env, int sock, netif *ifs) {
+    struct ifconf ifc;
+    struct ifreq *ifreqP;
+    char *buf = NULL;
+    int bufsize = 64 * (int)sizeof(struct ifreq);
+    unsigned i;
+
+    // there is no way to ask for the size: grow the buffer until it is not full
+    for (;;) {
+        CHECKED_MALLOC3(buf, char *, bufsize);
+        ifc.ifc_len = bufsize;
+        ifc.ifc_buf = buf;
+        if (ioctl(sock, SIOCGIFCONF, (char *)&ifc) < 0) {
+            NET_ThrowByNameWithLastError
+                (env, JNU_JAVANETPKG "SocketException", "ioctl(SIOCGIFCONF) failed");
+            free(buf);
+            return ifs;
+        }
+        if (ifc.ifc_len < bufsize - (int)sizeof(struct ifreq)) {
+            break;
+        }
+        free(buf);
+        bufsize *= 2;
+    }
+
+    // iterate through each interface
+    ifreqP = ifc.ifc_req;
+    for (i = 0; i < ifc.ifc_len / sizeof(struct ifreq); i++, ifreqP++) {
+        struct sockaddr addr, broadaddr, *broadaddrP = NULL;
+        short prefix = 0;
+
+        // ignore non IPv4 addresses
+        if (ifreqP->ifr_addr.sa_family != AF_INET) {
+            continue;
+        }
+
+        // save socket address
+        memcpy(&addr, &(ifreqP->ifr_addr), sizeof(struct sockaddr));
+
+        // determine broadcast address, if applicable
+        if ((ioctl(sock, SIOCGIFFLAGS, ifreqP) == 0) &&
+            ifreqP->ifr_flags & IFF_BROADCAST) {
+
+            // restore socket address to ifreqP
+            memcpy(&(ifreqP->ifr_addr), &addr, sizeof(struct sockaddr));
+
+            if (ioctl(sock, SIOCGIFBRDADDR, ifreqP) == 0) {
+                memcpy(&broadaddr, &(ifreqP->ifr_broadaddr),
+                       sizeof(struct sockaddr));
+                broadaddrP = &broadaddr;
+            }
+        }
+
+        // restore socket address to ifreqP
+        memcpy(&(ifreqP->ifr_addr), &addr, sizeof(struct sockaddr));
+
+        // determine netmask (returned in ifr_addr)
+        if (ioctl(sock, SIOCGIFNETMASK, ifreqP) == 0) {
+            prefix = translateIPv4AddressToPrefix(
+                         (struct sockaddr_in *)&(ifreqP->ifr_addr));
+        }
+
+        // add interface to the list
+        ifs = addif(env, sock, ifreqP->ifr_name, ifs,
+                    &addr, broadaddrP, AF_INET, prefix);
+
+        // in case of exception, free interface list and buffer and return NULL
+        if ((*env)->ExceptionCheck(env)) {
+            free(buf);
+            freeif(ifs);
+            return NULL;
+        }
+    }
+
+    // free buffer
+    free(buf);
+    return ifs;
+}
+
+/*
+ * IPv6 interfaces are not enumerated on IRIX.
+ */
+static netif *enumIPv6Interfaces(JNIEnv *env, int sock, netif *ifs) {
+    return ifs;
+}
+
+/*
+ * Try to get the interface index.
+ */
+static int getIndex(int sock, const char *name) {
+    unsigned int index = if_nametoindex(name);
+    return (index == 0) ? -1 : (int)index;
+}
+
+/*
+ * The hardware address is not available (IRIX has no SIOCGIFHWADDR).
+ */
+static int getMacAddress
+  (JNIEnv *env, const char *ifname, const struct in_addr *addr,
+   unsigned char *buf)
+{
+    return -1;
+}
+
+static int getMTU(JNIEnv *env, int sock, const char *ifname) {
+    struct ifreq if2;
+    memset((char *)&if2, 0, sizeof(if2));
+    strncpy(if2.ifr_name, ifname, sizeof(if2.ifr_name) - 1);
+
+    if (ioctl(sock, SIOCGIFMTU, (char *)&if2) < 0) {
+        NET_ThrowByNameWithLastError
+            (env, JNU_JAVANETPKG "SocketException", "ioctl(SIOCGIFMTU) failed");
+        return -1;
+    }
+
+    return if2.ifr_mtu;
+}
+
+static int getFlags(int sock, const char *ifname, int *flags) {
+    struct ifreq if2;
+    memset((char *)&if2, 0, sizeof(if2));
+    strncpy(if2.ifr_name, ifname, sizeof(if2.ifr_name));
+    if2.ifr_name[sizeof(if2.ifr_name) - 1] = 0;
+
+    if (ioctl(sock, SIOCGIFFLAGS, (char *)&if2) < 0) {
+        return -1;
+    }
+
+    *flags = (int)(if2.ifr_flags & 0xffff);
+    return 0;
+}
+
+#endif /* IRIX */
+
 
 /** AIX **/
 #if defined(_AIX)

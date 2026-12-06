@@ -182,7 +182,8 @@ public abstract class GraphicsEnvironment {
                                  "FreeBSD".equals(osName) ||
                                  "NetBSD".equals(osName) ||
                                  "OpenBSD".equals(osName) ||
-                                 "AIX".equals(osName)) &&
+                                 "AIX".equals(osName) ||
+                                 osName.startsWith("IRIX")) &&
                                  (display == null || display.trim().isEmpty());
                         }
                     }

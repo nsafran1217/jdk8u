@@ -43,6 +43,9 @@
 #define JAVA_DLL "libjava.so"
 #ifdef AIX
 #define LD_LIBRARY_PATH "LIBPATH"
+#elif defined(IRIX)
+/* N64 rld searches LD_LIBRARY64_PATH (and ignores LD_LIBRARY_PATH when it is set). */
+#define LD_LIBRARY_PATH "LD_LIBRARY64_PATH"
 #else
 #define LD_LIBRARY_PATH "LD_LIBRARY_PATH"
 #endif
@@ -294,6 +297,12 @@ RequiresSetenv(int wanted, const char *jvmpath) {
 
 #ifdef AIX
     /* We always have to set the LIBPATH on AIX because ld doesn't support $ORIGIN. */
+    return JNI_TRUE;
+#endif
+
+#ifdef IRIX
+    /* IRIX rld has no $ORIGIN either: the JDK's libraries find each other (libjava needs
+       libjvm, libnio needs libnet, ...) through LD_LIBRARY64_PATH. */
     return JNI_TRUE;
 #endif
 
@@ -1035,6 +1044,16 @@ ContinueInNewThread0(int (JNICALL *continuation)(void *), jlong stack_size, void
     pthread_attr_t attr;
     pthread_attr_init(&attr);
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_JOINABLE);
+
+#ifdef IRIX
+    /* libpthread puts stacks up to 320K in the malloc heap, where the VM cannot find
+       their bounds (os_irix.cpp, current_stack_base_and_size). Its default is 144K. */
+    if (stack_size == 0) {
+        stack_size = 1024 * 1024;
+    } else if (stack_size <= 320 * 1024) {
+        stack_size = 320 * 1024 + 16 * 1024;
+    }
+#endif
 
     if (stack_size > 0) {
       pthread_attr_setstacksize(&attr, stack_size);

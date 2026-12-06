@@ -81,6 +81,11 @@ ifeq ($(OPENJDK_TARGET_OS), aix)
   LIBJSOUND_CFLAGS += -DX_PLATFORM=X_AIX
 endif # OPENJDK_TARGET_OS aix
 
+ifeq ($(OPENJDK_TARGET_OS), irix)
+  # No platform audio API (as AIX): the Java software mixer only
+  LIBJSOUND_CFLAGS += -DX_PLATFORM=X_IRIX
+endif # OPENJDK_TARGET_OS irix
+
 ifeq ($(OPENJDK_TARGET_OS), macosx)
   LIBJSOUND_LANG := C++
   LIBJSOUND_CFLAGS += -DX_PLATFORM=X_MACOSX \

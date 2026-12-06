@@ -429,7 +429,12 @@ vforkChild(ChildStuff *c) {
      * as suggested by the scary gcc warning:
      *  warning: variable 'foo' might be clobbered by 'longjmp' or 'vfork'
      */
+#ifdef IRIX
+    /* Not used (IRIX's UNIXProcess is FORK only); IRIX vfork == fork */
+    resultPid = fork();
+#else
     resultPid = vfork();
+#endif
 
     if (resultPid == 0) {
         childProcess(c);
