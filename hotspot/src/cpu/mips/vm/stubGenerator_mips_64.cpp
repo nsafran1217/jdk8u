@@ -378,7 +378,7 @@ class StubGenerator: public StubCodeGenerator {
     __ li(AT, (long)__FILE__);
     __ sd(AT, thread, in_bytes(Thread::exception_file_offset   ()));
     __ li(AT, (long)__LINE__);
-    __ sd(AT, thread, in_bytes(Thread::exception_line_offset   ()));
+    __ sw(AT, thread, in_bytes(Thread::exception_line_offset   ())); // an int (was sd: wrote past it, and 0 into it on big-endian)
 
     // complete return to VM
     assert(StubRoutines::_call_stub_return_address != NULL, "_call_stub_return_address must have been generated before");

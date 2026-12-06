@@ -1158,20 +1158,14 @@ void InterpreterMacroAssembler::increment_mdp_data_at(Register mdp_in,
 void InterpreterMacroAssembler::set_mdp_flag_at(Register mdp_in,
                                                 int flag_byte_constant) {
   assert(ProfileInterpreter, "must be profiling interpreter");
-  int header_offset = in_bytes(DataLayout::header_offset());
-  int header_bits = DataLayout::flag_mask_to_header_mask(flag_byte_constant);
-  // Set the flag
-  lw(AT, Address(mdp_in, header_offset));
-  if(Assembler::is_simm16(header_bits)) {
-    ori(AT, AT, header_bits);
-  } else {
-    push(T8);
-    // T8 is used as a temporary register.
-    move(T8, header_bits);
-    orr(AT, AT, T8);
-    pop(T8);
-  }
-  sw(AT, Address(mdp_in, header_offset));
+  // Set the flag in the flags byte, as ppc and sparc do. The word form (lw/ori/sw of the
+  // header with flag_mask_to_header_mask, an intptr_t truncated to int) only worked on
+  // little-endian: on big-endian the flags byte is at bits 48-55 of the header.
+  int flags_offset = in_bytes(DataLayout::flags_offset());
+  assert(Assembler::is_simm16(flag_byte_constant), "flag byte");
+  lbu(AT, Address(mdp_in, flags_offset));
+  ori(AT, AT, flag_byte_constant);
+  sb(AT, Address(mdp_in, flags_offset));
 }
 
 

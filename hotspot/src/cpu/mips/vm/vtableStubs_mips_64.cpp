@@ -208,7 +208,7 @@ VtableStub* VtableStubs::create_itable_stub(int itable_index) {
     if (DebugVtables) {
       Label L;
       assert(Assembler::is_simm16(itableOffsetEntry::interface_offset_in_bytes()), "change this code");
-      __ lw(AT, t1, itableOffsetEntry::interface_offset_in_bytes());
+      __ ld_ptr(AT, t2, itableOffsetEntry::interface_offset_in_bytes()); // a Klass* in the scanned entry (was lw of t1: the klass, and half a pointer on big-endian)
       __ bne(AT, R0, L);
       __ delayed()->nop();
       __ stop("null entry point found in itable's offset table");
@@ -246,7 +246,7 @@ VtableStub* VtableStubs::create_itable_stub(int itable_index) {
   if (DebugVtables) {
     Label L;
     assert(Assembler::is_simm16(itableOffsetEntry::interface_offset_in_bytes()), "change this code");
-    __ lw(AT, t1, itableOffsetEntry::interface_offset_in_bytes());
+    __ ld_ptr(AT, t2, itableOffsetEntry::interface_offset_in_bytes()); // a Klass* in the scanned entry (was lw of t1: the klass, and half a pointer on big-endian)
     __ bne(AT, R0, L);
     __ delayed()->nop();
     __ stop("null entry point found in itable's offset table");

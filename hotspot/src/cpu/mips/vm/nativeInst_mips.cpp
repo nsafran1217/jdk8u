@@ -1665,6 +1665,8 @@ void NativeGeneralJump::replace_mt_safe(address instr_addr, address code_buffer)
   p[4] = 0x1000fffb;   /* .1: --; --; --; --; b .1; nop */
   memcpy(instr_addr, code_buffer, NativeCall::instruction_size - 8);
   *(long *)(instr_addr + 16) = *(long *)(code_buffer + 16);
+  // IRIX: the R10000/R12000 I-cache is not coherent with stores (Loongson's is)
+  ICache::invalidate_range(instr_addr, NativeCall::instruction_size);
 }
 
 // Must ensure atomicity
