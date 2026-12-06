@@ -336,7 +336,7 @@ intptr_t* frame::interpreter_frame_sender_sp() const {
 
 void frame::set_interpreter_frame_sender_sp(intptr_t* sender_sp) {
   assert(is_interpreted_frame(), "interpreted frame expected");
-  int_at_put(interpreter_frame_sender_sp_offset, (intptr_t) sender_sp);
+  ptr_at_put(interpreter_frame_sender_sp_offset, (intptr_t) sender_sp); // a pointer (was int_at_put: its high half on big-endian)
 }
 
 
