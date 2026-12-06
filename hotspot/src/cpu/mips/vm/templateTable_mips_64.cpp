@@ -1488,8 +1488,7 @@ void TemplateTable::idiv() {
   if (UseLEXT1) {
     __ gsdiv(FSR, SSR, FSR);
   } else {
-    __ div(SSR, FSR);
-    __ mflo(FSR);
+    __ java_div(FSR, SSR, FSR, false, false);   // MIN_VALUE / -1
   }
 }
 
@@ -1497,7 +1496,6 @@ void TemplateTable::irem() {
   transition(itos, itos);
   Label not_zero;
   __ pop_i(SSR);
-  __ div(SSR, FSR);
 
   __ bne(FSR, R0, not_zero);
   __ delayed()->nop();
@@ -1506,7 +1504,7 @@ void TemplateTable::irem() {
   __ delayed()->nop();
 
   __ bind(not_zero);
-  __ mfhi(FSR);
+  __ java_div(FSR, SSR, FSR, false, true);   // MIN_VALUE % -1
 }
 
 void TemplateTable::lmul() {
@@ -1537,8 +1535,7 @@ void TemplateTable::ldiv() {
   if (UseLEXT1) {
     __ gsddiv(FSR, A2, FSR);
   } else {
-    __ ddiv(A2, FSR);
-    __ mflo(FSR);
+    __ java_div(FSR, A2, FSR, true, false);   // MIN_VALUE / -1
   }
 }
 
@@ -1559,8 +1556,7 @@ void TemplateTable::lrem() {
   if (UseLEXT1) {
     __ gsdmod(FSR, A2, FSR);
   } else {
-    __ ddiv(A2, FSR);
-    __ mfhi(FSR);
+    __ java_div(FSR, A2, FSR, true, true);   // MIN_VALUE % -1
   }
 }
 

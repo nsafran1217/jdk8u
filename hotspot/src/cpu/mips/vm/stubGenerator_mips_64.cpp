@@ -280,10 +280,23 @@ class StubGenerator: public StubCodeGenerator {
     __ beq(T3, R0, is_float);
     __ delayed()->daddiu(T3, T2, (-1) * T_DOUBLE);
     __ beq(T3, R0, is_double);
+#ifdef VM_LITTLE_ENDIAN
     __ delayed()->nop();
 
     // handle T_INT case
     __ sd(V0, T0, 0 * wordSize);
+#else
+    // Big-endian: an int result is the JavaValue's jint (bytes 0-3); an object (the
+    // runtime type of T_OBJECT and T_ARRAY results) needs all 8 bytes, as a long.
+    __ delayed()->daddiu(T3, T2, (-1) * T_OBJECT);
+    __ beq(T3, R0, is_long);
+    __ delayed()->daddiu(T3, T2, (-1) * T_ARRAY);
+    __ beq(T3, R0, is_long);
+    __ delayed()->nop();
+
+    // handle T_INT case
+    __ sw(V0, T0, 0 * wordSize);
+#endif
     __ bind(exit);
 
     // restore

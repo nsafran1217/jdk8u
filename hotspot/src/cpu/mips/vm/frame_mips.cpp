@@ -627,6 +627,23 @@ BasicType frame::interpreter_frame_result(oop* oop_result, jvalue* value_result)
     tos_addr = (intptr_t*)interpreter_frame_tos_address();
   }
 
+  // The int and float values: a native result is the 64-bit V0 and F0 (push(ltos), push(dtos)):
+  // an int sign-extended, a float in the FPR's low half, both bytes 4-7 on big-endian. A Java
+  // tos int or float is in bytes 0-3 of its slot (push_i, push_f). Narrower types are
+  // narrowed from the int (reading their first bytes is right on little-endian only).
+  jint ival;
+  jfloat fval;
+#ifndef VM_LITTLE_ENDIAN
+  if (method->is_native()) {
+    ival = (jint)*(intptr_t*)tos_addr;
+    fval = *(jfloat*)((address)tos_addr + 4);
+  } else
+#endif
+  {
+    ival = *(jint*)tos_addr;
+    fval = *(jfloat*)tos_addr;
+  }
+
   switch (type) {
     case T_OBJECT  :
     case T_ARRAY   : {
@@ -645,13 +662,13 @@ BasicType frame::interpreter_frame_result(oop* oop_result, jvalue* value_result)
       *oop_result = obj;
       break;
     }
-    case T_BOOLEAN : value_result->z = *(jboolean*)tos_addr; break;
-    case T_BYTE    : value_result->b = *(jbyte*)tos_addr; break;
-    case T_CHAR    : value_result->c = *(jchar*)tos_addr; break;
-    case T_SHORT   : value_result->s = *(jshort*)tos_addr; break;
-    case T_INT     : value_result->i = *(jint*)tos_addr; break;
+    case T_BOOLEAN : value_result->z = (jboolean)ival; break;
+    case T_BYTE    : value_result->b = (jbyte)ival; break;
+    case T_CHAR    : value_result->c = (jchar)ival; break;
+    case T_SHORT   : value_result->s = (jshort)ival; break;
+    case T_INT     : value_result->i = ival; break;
     case T_LONG    : value_result->j = *(jlong*)tos_addr; break;
-    case T_FLOAT   : value_result->f = *(jfloat*)tos_addr; break;
+    case T_FLOAT   : value_result->f = fval; break;
     case T_DOUBLE  : value_result->d = *(jdouble*)tos_addr; break;
     case T_VOID    : /* Nothing to do */ break;
     default        : ShouldNotReachHere();

@@ -297,7 +297,14 @@ JRT_LEAF(jfloat, SharedRuntime::frem(jfloat  x, jfloat  y))
     return x;
   }
 #endif
+#ifdef TARGET_OS_FAMILY_irix
+  // IRIX libm's fmod returns -0.0 for an exact zero remainder of a positive dividend
+  // (1.0 % 1.0); Java's remainder takes the dividend's sign.
+  double r = fmod((double)x, (double)y);
+  return (jfloat)(r == 0.0 ? copysign(0.0, (double)x) : r);
+#else
   return ((jfloat)fmod((double)x,(double)y));
+#endif
 JRT_END
 
 
@@ -312,7 +319,12 @@ JRT_LEAF(jdouble, SharedRuntime::drem(jdouble x, jdouble y))
     return x;
   }
 #endif
+#ifdef TARGET_OS_FAMILY_irix
+  double r = fmod((double)x, (double)y);   // see frem
+  return (jdouble)(r == 0.0 ? copysign(0.0, (double)x) : r);
+#else
   return ((jdouble)fmod((double)x,(double)y));
+#endif
 JRT_END
 
 #ifdef __SOFTFP__

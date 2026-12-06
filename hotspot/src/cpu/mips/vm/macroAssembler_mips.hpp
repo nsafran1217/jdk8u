@@ -295,6 +295,10 @@ class MacroAssembler: public Assembler {
 
 
   // Sign extension
+  // Java division, the divisor known non-zero: MIPS leaves MIN_VALUE / -1 UNPREDICTABLE, so a
+  // divisor of -1 gives -rs (wrapping) or a remainder of 0 without dividing. rd may be rs or rt.
+  void java_div(Register rd, Register rs, Register rt, bool is_long, bool want_rem);
+
   // seh/seb are MIPS32r2: the shift pairs (MIPS IV)
   void sign_extend_short(Register reg)   { dsll32(reg, reg, 16); dsra32(reg, reg, 16); }
   void sign_extend_byte(Register reg)  { dsll32(reg, reg, 24); dsra32(reg, reg, 24); }

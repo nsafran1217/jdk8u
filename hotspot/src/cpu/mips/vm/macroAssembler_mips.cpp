@@ -2296,6 +2296,28 @@ RegisterOrConstant MacroAssembler::delayed_value_impl(intptr_t* delayed_value_ad
 // hswap, huswap and swap turn a bytecode operand (Java byte order) loaded in native order into
 // its value: a signed short, an unsigned short, an int (sign-extended). On big-endian MIPS
 // (IRIX) native order is Java order: only the extension is left.
+void MacroAssembler::java_div(Register rd, Register rs, Register rt, bool is_long, bool want_rem) {
+  assert_different_registers(rs, AT);
+  assert_different_registers(rt, AT);
+  Label L_div, L_done;
+  daddiu(AT, R0, -1);
+  bne(rt, AT, L_div);
+  delayed()->nop();
+  if (want_rem) {
+    move(rd, R0);
+  } else if (is_long) {
+    dsubu(rd, R0, rs);
+  } else {
+    subu32(rd, R0, rs);     // sign-extended 32-bit result
+  }
+  b(L_done);
+  delayed()->nop();
+  bind(L_div);
+  if (is_long) ddiv(rs, rt); else div(rs, rt);
+  if (want_rem) mfhi(rd); else mflo(rd);
+  bind(L_done);
+}
+
 void MacroAssembler::hswap(Register reg) {
 #ifdef VM_LITTLE_ENDIAN
   //short

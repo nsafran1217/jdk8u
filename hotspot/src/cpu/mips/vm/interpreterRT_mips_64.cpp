@@ -89,7 +89,7 @@ void InterpreterRuntime::SignatureHandlerGenerator::pass_int() {
     __ lw(jni_arg.as_Register(), from(), Interpreter::local_offset_in_bytes(offset()));
   } else {
     __ lw(temp(), from(), Interpreter::local_offset_in_bytes(offset()));
-    __ sw(temp(), jni_arg.as_caller_address());
+    __ sd(temp(), jni_arg.as_caller_address());   // N64: sign-extended to the whole slot (sw: LE only)
   }
 }
 
@@ -204,12 +204,16 @@ class SlowSignatureHandler
     jint from_obj = *(jint *)(_from+Interpreter::local_offset_in_bytes(0));
     _from -= Interpreter::stackElementSize;
 
+    // The float's bits go in bytes 0-3 of the slot: the stub loads a register slot with lwc1,
+    // and N64 pads a float upward in a stack slot (on little-endian that is the low half).
     if (_num_args < Argument::n_float_register_parameters) {
-      *_reg_args++ = from_obj;
+      *_reg_args = 0;
+      *(jint*)_reg_args++ = from_obj;
       *_fp_identifiers |= (0x01 << (_num_args*2)); // mark as float
       _num_args++;
     } else {
-      *_to++ = from_obj;
+      *_to = 0;
+      *(jint*)_to++ = from_obj;
     }
   }
 
@@ -237,7 +241,7 @@ class SlowSignatureHandler
     // see TemplateInterpreterGenerator::generate_slow_signature_handler()
     _reg_args = to - Argument::n_register_parameters + jni_offset() - 1;
     _fp_identifiers = to - 1;
-    *(int*) _fp_identifiers = 0;
+    *_fp_identifiers = 0;   // all 8 bytes: the stub reads it with ld
     _num_args = jni_offset();
   }
 };

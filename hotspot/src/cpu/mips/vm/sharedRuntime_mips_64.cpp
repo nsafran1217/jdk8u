@@ -593,7 +593,11 @@ static void gen_c2i_adapter(MacroAssembler *masm,
     } else if (r_1->is_Register()) {
       Register r = r_1->as_Register();
       if (!r_2->is_valid()) {
+#ifdef VM_LITTLE_ENDIAN
           __ sd(r, SP, st_off);
+#else
+          __ sw(r, SP, st_off);   // an int: bytes 0-3 of the slot, where the interpreter reads it
+#endif
       } else {
         //FIXME, mips will not enter here
         // long/double in gpr
