@@ -3906,7 +3906,9 @@ void TemplateTable::invokeinterface(int byte_no) {
 
   invokevirtual_helper(Rmethod, T3, T1);
   __ bind(notMethod);
-  // Get receiver klass into T1 - also a null check
+  // Get receiver klass into T1. IRIX: an explicit null check first (page 0 may be readable,
+  // see InterpreterMacroAssembler::null_check; a klass of 0 threw IncompatibleClassChangeError)
+  __ null_check(T3);
   //add for compressedoops
   __ load_klass(T1, T3);
   __ verify_oop(T1);

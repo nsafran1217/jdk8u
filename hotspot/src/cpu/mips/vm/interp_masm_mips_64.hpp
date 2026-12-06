@@ -65,6 +65,12 @@ class InterpreterMacroAssembler: public MacroAssembler {
   // narrow int return value
   void narrow(Register result);
 
+  // IRIX: explicit. rld maps page 0 for OpenGL's per-thread data (tools/gate/FINDINGS.md "Page 0
+  // and the GL libraries"), so a load or store through null need not fault. On null, branch to
+  // the interpreter's NullPointerException entry (as idiv does for /0); nothing is clobbered
+  // otherwise. Hides MacroAssembler::null_check for the templates.
+  void null_check(Register reg, int offset = -1);
+
   InterpreterMacroAssembler(CodeBuffer* code) : MacroAssembler(code), _locals_register(LVP), _bcp_register(BCP) {}
 
   void  get_2_byte_integer_at_bcp(Register reg, Register tmp, int offset);

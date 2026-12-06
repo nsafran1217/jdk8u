@@ -1646,6 +1646,16 @@ void InterpreterMacroAssembler::profile_switch_case(Register index,
 }
 
 
+void InterpreterMacroAssembler::null_check(Register reg, int offset) {
+  assert(Interpreter::throw_NullPointerException_entry() != NULL, "generated before the templates");
+  Label ok;
+  bne(reg, R0, ok);
+  delayed()->nop();
+  jmp(Interpreter::throw_NullPointerException_entry());
+  delayed()->nop();
+  bind(ok);
+}
+
 void InterpreterMacroAssembler::narrow(Register result) {
 
   // Get method->_constMethod->_result_type

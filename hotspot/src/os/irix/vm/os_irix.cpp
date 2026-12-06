@@ -45,6 +45,10 @@
 #include "runtime/extendedPC.hpp"
 #include "runtime/globals.hpp"
 #include "runtime/interfaceSupport.hpp"
+#include "runtime/vm_operations.hpp"
+#include "runtime/vmThread.hpp"
+#include "code/codeCache.hpp"
+#include "code/nmethod.hpp"
 #include "runtime/java.hpp"
 #include "runtime/javaCalls.hpp"
 #include "runtime/mutexLocker.hpp"
@@ -1279,18 +1283,66 @@ bool os::dll_address_to_library_name(address addr, char* buf,
 // rld maps a page at address 0 when it loads the OpenGL libraries (libGL and libGLcore keep
 // per-thread state there and address it from $zero), and the page has to stay. With it, loads
 // and stores through null don't fault in the thread that loaded GL (tools/gate/FINDINGS.md
-// "Page 0 and the GL libraries"), so implicit null checks (a fault on page 0) are wrong from
-// then on: turn ImplicitNullChecks off. The interpreter and stubs test explicitly always.
-// TODO(M2, JDK8-PLAN.md): deoptimize compiled code and refuse compiles started with it on,
-// as the JDK 25 port does (ciEnv::register_method).
-static void irix_check_page_zero(const char* after) {
-  if (!ImplicitNullChecks) {
-    return;
+// "Page 0 and the GL libraries"). The interpreter and the vtable/itable stubs test nulls
+// explicitly. C2's implicit null checks turn "if (x == null)" into a fault (JDK 25 port: one
+// read a klass of 0 from page 0 in Minecraft, then stored through null): when page 0 appears,
+// turn ImplicitNullChecks off (C2 then tests explicitly; ciEnv::register_method refuses code
+// whose compile started with it on) and deoptimize the C2 code compiled so far.
+static int irix_page_zero_marked = 0;
+
+static void irix_mark_c2_nmethod(nmethod* nm) {
+  if (nm->is_compiled_by_c2() && !nm->is_marked_for_deoptimization()) {
+    nm->mark_for_deoptimization();
+    irix_page_zero_marked++;
   }
+}
+
+// Is page 0 readable in this thread? rld maps it MAP_LOCAL (this thread's), and /proc doesn't
+// show it (NullAfterGL: the /proc lookup missed it after System.load of libGL), so read it with
+// SafeFetch, as the JDK 25 port does. SafeFetch is a mips stub, generated after os::init_2;
+// before that, and on Zero (no stub, no implicit null checks), use /proc.
+static bool irix_page_zero_readable() {
+#ifndef ZERO
+  if (StubRoutines::SafeFetchN_stub() != NULL) {
+    const intptr_t a = (intptr_t)0x5aa5c33c0ff0f00fULL;
+    return !(SafeFetchN((intptr_t*)NULL, a) == a && SafeFetchN((intptr_t*)NULL, ~a) == ~a);
+  }
+#endif
   address bottom;
   size_t size;
   bool is_stack;
-  if (os::Irix::mapping_containing((address)0, &bottom, &size, &is_stack)) {
+  return os::Irix::mapping_containing((address)0, &bottom, &size, &is_stack);
+}
+
+static void irix_check_page_zero(const char* after) {
+  if (!ImplicitNullChecks || !irix_page_zero_readable()) {
+    return;
+  }
+  Thread* t = ThreadLocalStorage::thread();
+  if (t != NULL && t->is_Java_thread() &&
+      ((JavaThread*)t)->thread_state() == _thread_in_native) {
+    // os::dll_load from JVM_LoadLibrary (System.loadLibrary).
+    JavaThread* jt = (JavaThread*)t;
+    ThreadInVMfromNative tiv(jt);
+    int marked;
+    {
+      MutexLocker ml(Compile_lock);       // ciEnv::register_method checks the flag under it
+      FLAG_SET_ERGO(bool, ImplicitNullChecks, false);
+      MutexLockerEx mu(CodeCache_lock, Mutex::_no_safepoint_check_flag);
+      irix_page_zero_marked = 0;
+      CodeCache::alive_nmethods_do(irix_mark_c2_nmethod);
+      marked = irix_page_zero_marked;
+    }
+    if (marked > 0) {
+      VM_Deoptimize op;
+      VMThread::execute(&op);
+    }
+    if (PrintMiscellaneous && Verbose) {
+      tty->print_cr("page 0 is mapped (rld, loading %s: OpenGL's per-thread data): "
+                    "ImplicitNullChecks off, %d C2 methods deoptimized", after, marked);
+    }
+  } else {
+    // At startup (the launcher's libraries), before any compile.
     FLAG_SET_ERGO(bool, ImplicitNullChecks, false);
     if (PrintMiscellaneous && Verbose) {
       tty->print_cr("page 0 is mapped (rld, loading %s): ImplicitNullChecks off", after);

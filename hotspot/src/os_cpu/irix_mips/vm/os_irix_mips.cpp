@@ -200,6 +200,17 @@ JVM_handle_irix_signal(int sig,
     }
   }
 
+  // SafeFetch32/N faulted (any thread): continue at its continuation, which returns the
+  // error value. Loongson's linux_mips handler lacked this; irix_check_page_zero (os_irix.cpp)
+  // relies on it.
+  if ((sig == SIGSEGV || sig == SIGBUS) && uc != NULL) {
+    address fault_pc = os::Irix::ucontext_get_pc(uc);
+    if (StubRoutines::is_safefetch_fault(fault_pc)) {
+      ucontext_set_pc(uc, StubRoutines::continuation_for_safefetch_fault(fault_pc));
+      return true;
+    }
+  }
+
   // decide if this trap can be handled by a stub
   address stub = NULL;
   address pc   = NULL;

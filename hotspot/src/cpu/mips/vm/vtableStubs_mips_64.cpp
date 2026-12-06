@@ -31,6 +31,7 @@
 #include "oops/compiledICHolder.hpp"
 #include "oops/klassVtable.hpp"
 #include "runtime/sharedRuntime.hpp"
+#include "runtime/stubRoutines.hpp"
 #include "vmreg_mips.inline.hpp"
 #ifdef COMPILER2
 #include "opto/runtime.hpp"
@@ -87,7 +88,11 @@ VtableStub* VtableStubs::create_vtable_stub(int vtable_index) {
   // get receiver (need to skip return address on top of stack)
   //assert(receiver_location == T0->as_VMReg(), "receiver expected in T0");
 
-  // get receiver klass
+  // get receiver klass. IRIX: an explicit null check first: rld maps page 0 for OpenGL, so the
+  // klass load need not fault, and a klass of 0 would send the dispatch through page 0.
+  Label L_npe;
+  __ beq(T0, R0, L_npe);
+  __ delayed()->nop();
   address npe_addr = __ pc();
   //add for compressedoops
   __ load_klass(t1, T0);
@@ -132,6 +137,10 @@ VtableStub* VtableStubs::create_vtable_stub(int vtable_index) {
   __ ld_ptr(T9, method,in_bytes(Method::from_compiled_offset()));
   __ jr(T9);
   __ delayed()->nop();
+  // null receiver: throw as the implicit check would (RA is still the caller's return pc)
+  __ bind(L_npe);
+  __ jmp(StubRoutines::throw_NullPointerException_at_call_entry(), relocInfo::runtime_call_type);
+  __ delayed()->nop();
   masm->flush();
   s->set_exception_points(npe_addr, ame_addr);
   return s;
@@ -170,7 +179,10 @@ VtableStub* VtableStubs::create_itable_stub(int itable_index) {
   __ ld_ptr(resolved_klass_reg, icholder_reg, CompiledICHolder::holder_klass_offset());
   __ ld_ptr(holder_klass_reg,   icholder_reg, CompiledICHolder::holder_metadata_offset());
 
-  // get receiver klass (also an implicit null-check)
+  // get receiver klass. IRIX: an explicit null check first (see the vtable stub)
+  Label L_npe;
+  __ beq(T0, R0, L_npe);
+  __ delayed()->nop();
   address npe_addr = __ pc();
   __ load_klass(t1, T0);
   {
@@ -280,6 +292,10 @@ VtableStub* VtableStubs::create_itable_stub(int itable_index) {
   __ ld_ptr(T9, method,in_bytes(Method::from_compiled_offset()));
   __ jr(T9);
   __ delayed()->nop();
+  // null receiver: throw as the implicit check would (RA is still the caller's return pc)
+  __ bind(L_npe);
+  __ jmp(StubRoutines::throw_NullPointerException_at_call_entry(), relocInfo::runtime_call_type);
+  __ delayed()->nop();
   masm->flush();
   s->set_exception_points(npe_addr, ame_addr);
   return s;
@@ -288,11 +304,12 @@ VtableStub* VtableStubs::create_itable_stub(int itable_index) {
 // NOTE : whenever you change the code above, dont forget to change the const here
 int VtableStub::pd_code_size_limit(bool is_vtable_stub) {
   if (is_vtable_stub) {
+    // + 32: the explicit null check (beq, nop; jmp: 4-instruction set48, jr, nop)
     return ( DebugVtables ? 600 : 28) + (CountCompiledCalls ? 24 : 0)+
-           (UseCompressedOops ? 16 : 0);
+           (UseCompressedOops ? 16 : 0) + 32;
   } else {
     return  ( DebugVtables ? 636 : 152) + (CountCompiledCalls ? 24 : 0)+
-            (UseCompressedOops ? 32 : 0);
+            (UseCompressedOops ? 32 : 0) + 32;
   }
 }
 
