@@ -457,7 +457,7 @@ class LIR_OprDesc: public CompilationResourceObj {
   // for compatibility with RInfo
   int fpu () const                                  { return lo_reg_half(); }
 #endif
-#if defined(SPARC) || defined(ARM) || defined(PPC) || defined(AARCH64) || defined(LOONGARCH)
+#if defined(SPARC) || defined(ARM) || defined(PPC) || defined(AARCH64) || defined(LOONGARCH) || defined(MIPS)
   FloatRegister as_float_reg   () const;
   FloatRegister as_double_reg  () const;
 #endif
@@ -547,7 +547,7 @@ class LIR_Address: public LIR_OprPtr {
      , _type(type)
      , _disp(0) { verify(); }
 
-#if defined(X86) || defined(ARM) || defined(AARCH64) || defined(LOONGARCH)
+#if defined(X86) || defined(ARM) || defined(AARCH64) || defined(LOONGARCH) || defined(MIPS)
   LIR_Address(LIR_Opr base, LIR_Opr index, Scale scale, intx disp, BasicType type):
        _base(base)
      , _index(index)
@@ -663,13 +663,13 @@ class LIR_OprFact: public AllStatic {
                                                                              LIR_OprDesc::double_type          |
                                                                              LIR_OprDesc::cpu_register         |
                                                                              LIR_OprDesc::double_size); }
-#elif defined(LOONGARCH)
+#elif defined(LOONGARCH) || defined(MIPS)
   static LIR_Opr double_fpu(int reg)            { return (LIR_Opr)(intptr_t)((reg  << LIR_OprDesc::reg1_shift) |
                                                                              (reg  << LIR_OprDesc::reg2_shift) |
                                                                              LIR_OprDesc::double_type          |
                                                                              LIR_OprDesc::fpu_register         |
                                                                              LIR_OprDesc::double_size); }
-#endif // LOONGARCH
+#endif // LOONGARCH || MIPS
 
   static LIR_Opr virtual_register(int index, BasicType type) {
     if (index > LIR_OprDesc::vreg_max) {
@@ -2354,7 +2354,7 @@ class LIR_List: public CompilationResourceObj {
 
 #endif
 
-#ifdef LOONGARCH
+#if defined(LOONGARCH) || defined(MIPS)
 
   template<typename T>
   void cmp_branch(LIR_Condition condition, LIR_Opr left, LIR_Opr right, BasicType type, T tgt, CodeEmitInfo* info = NULL) {

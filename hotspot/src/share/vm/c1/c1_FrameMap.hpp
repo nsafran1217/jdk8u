@@ -94,6 +94,9 @@ class FrameMap : public CompilationResourceObj {
 #ifdef TARGET_ARCH_loongarch
 # include "c1_FrameMap_loongarch.hpp"
 #endif
+#ifdef TARGET_ARCH_mips
+# include "c1_FrameMap_mips.hpp"
+#endif
 #ifdef TARGET_ARCH_aarch64
 # include "c1_FrameMap_aarch64.hpp"
 #endif

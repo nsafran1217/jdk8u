@@ -38,6 +38,9 @@
 #ifdef TARGET_ARCH_loongarch
 # include "vmreg_loongarch.inline.hpp"
 #endif
+#ifdef TARGET_ARCH_mips
+# include "vmreg_mips.inline.hpp"
+#endif
 #ifdef TARGET_ARCH_aarch64
 # include "vmreg_aarch64.inline.hpp"
 #endif

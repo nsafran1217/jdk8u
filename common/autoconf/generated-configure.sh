@@ -14896,7 +14896,8 @@ $as_echo "$with_jvm_variants" >&6; }
   JVM_VARIANT_CORE=`$ECHO "$JVM_VARIANTS" | $SED -e '/,core,/!s/.*/false/g' -e '/,core,/s/.*/true/g'`
 
   if test "x$JVM_VARIANT_CLIENT" = xtrue; then
-    if test "x$OPENJDK_TARGET_CPU_BITS" = x64; then
+    # IRIX/MIPS: a 64-bit client VM, to bring C1 up before tiered (JDK8-PLAN.md, M3)
+    if test "x$OPENJDK_TARGET_CPU_BITS" = x64 && test "x$OPENJDK_TARGET_OS" != xirix; then
       as_fn_error $? "You cannot build a client JVM for a 64-bit machine." "$LINENO" 5
     fi
   fi

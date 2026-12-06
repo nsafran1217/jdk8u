@@ -252,7 +252,7 @@ class LIRGenerator: public InstructionVisitor, public BlockClosure {
   void do_getClass(Intrinsic* x);
   void do_currentThread(Intrinsic* x);
   void do_MathIntrinsic(Intrinsic* x);
-#if defined(LOONGARCH64)
+#if defined(LOONGARCH64) || defined(MIPS)
   void do_LibmIntrinsic(Intrinsic* x);
 #endif
   void do_ArrayCopy(Intrinsic* x);

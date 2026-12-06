@@ -38,6 +38,9 @@
 #ifdef TARGET_ARCH_loongarch
 # include "register_loongarch.hpp"
 #endif
+#ifdef TARGET_ARCH_mips
+# include "register_mips.hpp"
+#endif
 #ifdef TARGET_ARCH_aarch64
 # include "register_aarch64.hpp"
 #endif
@@ -67,6 +70,9 @@ enum {
 #endif
 #ifdef TARGET_ARCH_loongarch
 # include "c1_Defs_loongarch.hpp"
+#endif
+#ifdef TARGET_ARCH_mips
+# include "c1_Defs_mips.hpp"
 #endif
 #ifdef TARGET_ARCH_aarch64
 # include "c1_Defs_aarch64.hpp"

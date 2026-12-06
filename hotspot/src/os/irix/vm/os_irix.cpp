@@ -1286,12 +1286,12 @@ bool os::dll_address_to_library_name(address addr, char* buf,
 // "Page 0 and the GL libraries"). The interpreter and the vtable/itable stubs test nulls
 // explicitly. C2's implicit null checks turn "if (x == null)" into a fault (JDK 25 port: one
 // read a klass of 0 from page 0 in Minecraft, then stored through null): when page 0 appears,
-// turn ImplicitNullChecks off (C2 then tests explicitly; ciEnv::register_method refuses code
-// whose compile started with it on) and deoptimize the C2 code compiled so far.
+// turn ImplicitNullChecks off (C1 and C2 then test explicitly; ciEnv::register_method refuses
+// code whose compile started with it on) and deoptimize the code compiled so far.
 static int irix_page_zero_marked = 0;
 
-static void irix_mark_c2_nmethod(nmethod* nm) {
-  if (nm->is_compiled_by_c2() && !nm->is_marked_for_deoptimization()) {
+static void irix_mark_compiled_nmethod(nmethod* nm) {
+  if (!nm->is_native_method() && !nm->is_marked_for_deoptimization()) {
     nm->mark_for_deoptimization();
     irix_page_zero_marked++;
   }
@@ -1330,7 +1330,7 @@ static void irix_check_page_zero(const char* after) {
       FLAG_SET_ERGO(bool, ImplicitNullChecks, false);
       MutexLockerEx mu(CodeCache_lock, Mutex::_no_safepoint_check_flag);
       irix_page_zero_marked = 0;
-      CodeCache::alive_nmethods_do(irix_mark_c2_nmethod);
+      CodeCache::alive_nmethods_do(irix_mark_compiled_nmethod);
       marked = irix_page_zero_marked;
     }
     if (marked > 0) {
@@ -1339,7 +1339,7 @@ static void irix_check_page_zero(const char* after) {
     }
     if (PrintMiscellaneous && Verbose) {
       tty->print_cr("page 0 is mapped (rld, loading %s: OpenGL's per-thread data): "
-                    "ImplicitNullChecks off, %d C2 methods deoptimized", after, marked);
+                    "ImplicitNullChecks off, %d compiled methods deoptimized", after, marked);
     }
   } else {
     // At startup (the launcher's libraries), before any compile.

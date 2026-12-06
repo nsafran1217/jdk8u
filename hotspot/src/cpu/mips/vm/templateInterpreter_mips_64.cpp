@@ -213,7 +213,7 @@ address TemplateInterpreterGenerator::generate_return_entry_for(TosState state, 
   const Register flags = cache;
   __ dsll(AT, index, Address::times_ptr);
   __ daddu(AT, cache, AT);
-  __ lw(flags, AT, in_bytes(ConstantPoolCache::base_offset() + ConstantPoolCacheEntry::flags_offset()) + lo_word_offset_in_bytes);
+  __ lw(flags, AT, in_bytes(ConstantPoolCache::base_offset() + ConstantPoolCacheEntry::flags_offset()) + long_lo_word_offset_in_bytes);
   __ andi(flags, flags, ConstantPoolCacheEntry::parameter_size_mask);
   __ dsll(AT, flags, Interpreter::stackElementScale());
   __ daddu(SP, SP, AT);
@@ -698,7 +698,7 @@ address InterpreterGenerator::generate_accessor_entry(void) {
     + ConstantPoolCacheEntry::indices_offset()));
     __ daddu(T1, T8, T1);
     __ daddu(T1, T1, T2);
-    __ lw(T1, T1, lo_word_offset_in_bytes);   // low word of the 8-byte _indices
+    __ lw(T1, T1, long_lo_word_offset_in_bytes);   // low word of the 8-byte _indices
     __ dsrl(T1, T1, 2 * BitsPerByte);
     __ andi(T1, T1, 0xFF);
     __ daddiu(T1, T1, (-1) * Bytecodes::_getfield);
@@ -710,12 +710,12 @@ address InterpreterGenerator::generate_accessor_entry(void) {
     __ move(T1, in_bytes(ConstantPoolCache::base_offset() + ConstantPoolCacheEntry::f2_offset()));
     __ daddu(T1, T1, T8);
     __ daddu(T1, T1, T2);
-    __ lw(AT, T1, lo_word_offset_in_bytes);   // low word of the 8-byte _f2 (the field offset)
+    __ lw(AT, T1, long_lo_word_offset_in_bytes);   // low word of the 8-byte _f2 (the field offset)
 
     __ move(T1, in_bytes(ConstantPoolCache::base_offset() + ConstantPoolCacheEntry::flags_offset()));
     __ daddu(T1, T1, T8);
     __ daddu(T1, T1, T2);
-    __ lw(T3, T1, lo_word_offset_in_bytes);   // low word of the 8-byte _flags
+    __ lw(T3, T1, long_lo_word_offset_in_bytes);   // low word of the 8-byte _flags
 
     Label notByte, notBool, notShort, notChar, notObj;
 

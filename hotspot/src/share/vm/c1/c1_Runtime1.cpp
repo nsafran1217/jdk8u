@@ -718,7 +718,7 @@ JRT_ENTRY(void, Runtime1::deoptimize(JavaThread* thread))
   // Return to the now deoptimized frame.
 JRT_END
 
-#ifndef LOONGARCH
+#if !defined(LOONGARCH) && !defined(MIPS)
 
 static Klass* resolve_field_return_klass(methodHandle caller, int bci, TRAPS) {
   Bytecode_field field_access(caller, bci);

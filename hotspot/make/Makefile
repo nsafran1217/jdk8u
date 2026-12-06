@@ -216,7 +216,8 @@ ifeq ($(OSNAME),windows)
 	@$(ECHO) "No compiler1 ($(VM_TARGET)) for ARCH_DATA_MODEL=$(ARCH_DATA_MODEL)"
   endif
 else
-  ifeq ($(ARCH_DATA_MODEL), 32)
+  # IRIX/MIPS: a 64-bit client VM, to bring C1 up before tiered (JDK8-PLAN.md, M3)
+  ifneq ($(filter 32,$(ARCH_DATA_MODEL))$(filter irix,$(OSNAME)),)
 	$(CD) $(OUTPUTDIR); \
 	    $(MAKE) -f $(ABS_OS_MAKEFILE) \
 		      $(MAKE_ARGS) $(VM_TARGET)

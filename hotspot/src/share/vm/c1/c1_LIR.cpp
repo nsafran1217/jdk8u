@@ -85,7 +85,7 @@ FloatRegister LIR_OprDesc::as_double_reg() const {
 
 #endif
 
-#if defined(LOONGARCH64)
+#if defined(LOONGARCH64) || defined(MIPS)
 
 FloatRegister LIR_OprDesc::as_float_reg() const {
   return as_FloatRegister(fpu_regnr());
@@ -166,12 +166,12 @@ void LIR_Address::verify0() const {
 #endif
 #ifdef _LP64
   assert(base()->is_cpu_register(), "wrong base operand");
-#if !defined(AARCH64) && !defined(LOONGARCH64)
+#if !defined(AARCH64) && !defined(LOONGARCH64) && !defined(MIPS)
   assert(index()->is_illegal() || index()->is_double_cpu(), "wrong index operand");
 #else
   assert(index()->is_illegal() || index()->is_double_cpu() || index()->is_single_cpu(), "wrong index operand");
 #endif
-#ifdef LOONGARCH64
+#if defined(LOONGARCH64) || defined(MIPS)
   assert(base()->type() == T_ADDRESS || base()->type() == T_OBJECT ||
          base()->type() == T_LONG || base()->type() == T_METADATA,
          "wrong type for addresses");

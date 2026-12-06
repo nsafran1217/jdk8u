@@ -986,6 +986,9 @@ class LinearScanTimers : public StackObj {
 #ifdef TARGET_ARCH_loongarch
 # include "c1_LinearScan_loongarch.hpp"
 #endif
+#ifdef TARGET_ARCH_mips
+# include "c1_LinearScan_mips.hpp"
+#endif
 #ifdef TARGET_ARCH_aarch64
 # include "c1_LinearScan_aarch64.hpp"
 #endif

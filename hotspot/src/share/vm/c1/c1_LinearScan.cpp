@@ -44,6 +44,9 @@
 #ifdef TARGET_ARCH_loongarch
 # include "vmreg_loongarch.inline.hpp"
 #endif
+#ifdef TARGET_ARCH_mips
+# include "vmreg_mips.inline.hpp"
+#endif
 #ifdef TARGET_ARCH_aarch64
 # include "vmreg_aarch64.inline.hpp"
 #endif
@@ -2130,7 +2133,7 @@ LIR_Opr LinearScan::calc_operand_for_interval(const Interval* interval) {
 #ifdef _LP64
         return LIR_OprFact::double_cpu(assigned_reg, assigned_reg);
 #else
-#if defined(SPARC) || defined(PPC) || defined(LOONGARCH)
+#if defined(SPARC) || defined(PPC) || defined(LOONGARCH) || defined(MIPS)
         return LIR_OprFact::double_cpu(assigned_regHi, assigned_reg);
 #else
         return LIR_OprFact::double_cpu(assigned_reg, assigned_regHi);
@@ -2659,8 +2662,14 @@ int LinearScan::append_scope_value_for_operand(LIR_Opr opr, GrowableArray<ScopeV
 
       // get next safely (no assertion checks)
       VMReg next = VMRegImpl::as_VMReg(1+rname->value());
+#ifdef MIPS
+      // fpu_regname is the even half of the FPR, next its odd (low-word) half; MIPS's
+      // as_FloatRegister asserts an even VMReg
+      if (next->is_FloatRegister()) {
+#else
       if (next->is_reg() &&
           (next->as_FloatRegister() == rname->as_FloatRegister())) {
+#endif
         // the back-end does use the same numbering for the double and the float
         rname = next; // VMReg for the low bits, e.g. the real VMReg for the float
       }

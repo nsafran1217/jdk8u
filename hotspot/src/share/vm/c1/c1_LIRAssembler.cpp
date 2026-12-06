@@ -44,6 +44,10 @@
 # include "nativeInst_loongarch.hpp"
 # include "vmreg_loongarch.inline.hpp"
 #endif
+#ifdef TARGET_ARCH_mips
+# include "nativeInst_mips.hpp"
+# include "vmreg_mips.inline.hpp"
+#endif
 #ifdef TARGET_ARCH_aarch64
 # include "nativeInst_aarch64.hpp"
 # include "vmreg_aarch64.inline.hpp"
@@ -605,6 +609,13 @@ void LIR_Assembler::emit_op1(LIR_Op1* op) {
 
     case lir_null_check:
       if (GenerateCompilerNullChecks) {
+#ifdef MIPS
+        // IRIX: page 0 may be mapped (GL): explicit null checks when ImplicitNullChecks is off
+        if (explicit_null_checks() && op->in_opr()->is_single_cpu()) {
+          explicit_null_check(op->in_opr()->as_register(), op->info());
+          break;
+        }
+#endif
         add_debug_info_for_null_check_here(op->info());
 
         if (op->in_opr()->is_single_cpu()) {

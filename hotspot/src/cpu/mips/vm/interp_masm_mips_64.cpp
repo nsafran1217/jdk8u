@@ -338,7 +338,7 @@ void InterpreterMacroAssembler::get_cache_and_index_and_bytecode_at_bcp(Register
   // little-endian machines allow us that.
   dsll(AT, index, Address::times_ptr);
   daddu(AT, cache, AT);
-  lw(bytecode, AT, in_bytes(ConstantPoolCache::base_offset() + ConstantPoolCacheEntry::indices_offset()) + lo_word_offset_in_bytes);
+  lw(bytecode, AT, in_bytes(ConstantPoolCache::base_offset() + ConstantPoolCacheEntry::indices_offset()) + long_lo_word_offset_in_bytes);
   if(os::is_MP()) {
     sync(); // load acquire
   }

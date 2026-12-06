@@ -277,6 +277,9 @@ class LIR_Assembler: public CompilationResourceObj {
 #ifdef TARGET_ARCH_loongarch
 # include "c1_LIRAssembler_loongarch.hpp"
 #endif
+#ifdef TARGET_ARCH_mips
+# include "c1_LIRAssembler_mips.hpp"
+#endif
 #ifdef TARGET_ARCH_aarch64
 # include "c1_LIRAssembler_aarch64.hpp"
 #endif

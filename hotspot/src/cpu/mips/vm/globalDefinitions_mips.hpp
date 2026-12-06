@@ -51,9 +51,9 @@ const bool MipsHasR2 = true;
 // little-endian code does with "lw" at the field's offset: offset 0 on little-endian, 4 on
 // big-endian (IRIX).
 #ifdef VM_LITTLE_ENDIAN
-const int lo_word_offset_in_bytes = 0;
+const int long_lo_word_offset_in_bytes = 0;
 #else
-const int lo_word_offset_in_bytes = 4;
+const int long_lo_word_offset_in_bytes = 4;
 #endif
 
 #endif // CPU_MIPS_VM_GLOBALDEFINITIONS_MIPS_HPP
