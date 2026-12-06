@@ -10252,12 +10252,18 @@ instruct mulI_Reg_Reg(mRegI dst, mRegI src1, mRegI src2) %{
      Register src2 = $src2$$Register;
      Register dst  = $dst$$Register;
 
-     __ mul(dst, src1, src2);
+     if (MipsHasR2) {
+       __ mul(dst, src1, src2);
+     } else {
+       __ mult(src1, src2);   // MIPS IV
+       __ mflo(dst);
+     }
   %}
   ins_pipe( ialu_mult );
 %}
 
 instruct maddI_Reg_Reg(mRegI dst, mRegI src1, mRegI src2, mRegI src3) %{
+  predicate(MipsHasR2);   // MIPS32/64 r2 instructions (IRIX: MIPS IV)
   match(Set dst (AddI (MulI src1 src2) src3));
 
   ins_cost(999);
@@ -10615,6 +10621,7 @@ instruct andI_Reg_imm_0_65535(mRegI dst, mRegI src1,  immI_0_65535 src2) %{
 %}
 
 instruct andI_Reg_immI_nonneg_mask(mRegI dst, mRegI src1,  immI_nonneg_mask mask) %{
+  predicate(MipsHasR2);   // MIPS32/64 r2 instructions (IRIX: MIPS IV)
   match(Set dst (AndI src1 mask));
   ins_cost(60);
 
@@ -10630,6 +10637,7 @@ instruct andI_Reg_immI_nonneg_mask(mRegI dst, mRegI src1,  immI_nonneg_mask mask
 %}
 
 instruct andL_Reg_immL_nonneg_mask(mRegL dst, mRegL src1,  immL_nonneg_mask mask) %{
+  predicate(MipsHasR2);   // MIPS32/64 r2 instructions (IRIX: MIPS IV)
   match(Set dst (AndL src1 mask));
   ins_cost(60);
 
@@ -10938,6 +10946,7 @@ instruct ornL_nReg_Reg(mRegL dst, mRegL src1,  mRegL src2, immL_M1 M1) %{
 */
 
 instruct andL_Reg_immL_M8(mRegL dst,  immL_M8 M8) %{
+  predicate(MipsHasR2);   // MIPS32/64 r2 instructions (IRIX: MIPS IV)
   match(Set dst (AndL dst M8));
   ins_cost(60);
 
@@ -10951,6 +10960,7 @@ instruct andL_Reg_immL_M8(mRegL dst,  immL_M8 M8) %{
 %}
 
 instruct andL_Reg_immL_M5(mRegL dst,  immL_M5 M5) %{
+  predicate(MipsHasR2);   // MIPS32/64 r2 instructions (IRIX: MIPS IV)
   match(Set dst (AndL dst M5));
   ins_cost(60);
 
@@ -10964,6 +10974,7 @@ instruct andL_Reg_immL_M5(mRegL dst,  immL_M5 M5) %{
 %}
 
 instruct andL_Reg_immL_M7(mRegL dst,  immL_M7 M7) %{
+  predicate(MipsHasR2);   // MIPS32/64 r2 instructions (IRIX: MIPS IV)
   match(Set dst (AndL dst M7));
   ins_cost(60);
 
@@ -10977,6 +10988,7 @@ instruct andL_Reg_immL_M7(mRegL dst,  immL_M7 M7) %{
 %}
 
 instruct andL_Reg_immL_M4(mRegL dst,  immL_M4 M4) %{
+  predicate(MipsHasR2);   // MIPS32/64 r2 instructions (IRIX: MIPS IV)
   match(Set dst (AndL dst M4));
   ins_cost(60);
 
@@ -10990,6 +11002,7 @@ instruct andL_Reg_immL_M4(mRegL dst,  immL_M4 M4) %{
 %}
 
 instruct andL_Reg_immL_M121(mRegL dst,  immL_M121 M121) %{
+  predicate(MipsHasR2);   // MIPS32/64 r2 instructions (IRIX: MIPS IV)
   match(Set dst (AndL dst M121));
   ins_cost(60);
 
@@ -11103,6 +11116,7 @@ instruct land7_2_s(mRegI dst, mRegL src, immL_7 seven, immI_16 sixteen)
 // This idiom is used by the compiler the i2s bytecode.
 instruct i2s(mRegI dst, mRegI src, immI_16 sixteen)
 %{
+  predicate(MipsHasR2);   // MIPS32/64 r2 instructions (IRIX: MIPS IV)
   match(Set dst (RShiftI (LShiftI src sixteen) sixteen));
 
   format %{ "i2s  $dst, $src\t# @i2s" %}
@@ -11119,6 +11133,7 @@ instruct i2s(mRegI dst, mRegI src, immI_16 sixteen)
 // This idiom is used by the compiler for the i2b bytecode.
 instruct i2b(mRegI dst, mRegI src, immI_24 twentyfour)
 %{
+  predicate(MipsHasR2);   // MIPS32/64 r2 instructions (IRIX: MIPS IV)
   match(Set dst (RShiftI (LShiftI src twentyfour) twentyfour));
 
   format %{ "i2b  $dst, $src\t# @i2b" %}
@@ -11302,6 +11317,7 @@ instruct slrL_Reg_immI_0_31(mRegL dst, mRegL src, immI_0_31 shift) %{
 %}
 
 instruct slrL_Reg_immI_0_31_and_max_int(mRegI dst, mRegL src, immI_0_31 shift, immI_MaxI max_int) %{
+  predicate(MipsHasR2);   // MIPS32/64 r2 instructions (IRIX: MIPS IV)
   match(Set dst (AndI (ConvL2I (URShiftL src shift)) max_int));
   ins_cost(80);
   format %{ "dext    $dst, $src, $shift, 31 @ slrL_Reg_immI_0_31_and_max_int" %}
@@ -11417,7 +11433,7 @@ instruct orI_Reg_Reg(mRegI dst, mRegI src1, mRegI src2) %{
 
 instruct rotI_shr_logical_Reg(mRegI dst, mRegI src, immI_0_31 rshift, immI_0_31 lshift, immI_1 one) %{
   match(Set dst (OrI (URShiftI src rshift) (LShiftI (AndI src one) lshift)));
-  predicate(32 == ((n->in(1)->in(2)->get_int() + n->in(2)->in(2)->get_int())));
+  predicate(MipsHasR2 && (32 == ((n->in(1)->in(2)->get_int() + n->in(2)->in(2)->get_int()))));
 
   format %{ "rotr     $dst, $src, 1 ...\n\t"
             "srl      $dst, $dst, ($rshift-1) @ rotI_shr_logical_Reg" %}
@@ -11466,6 +11482,7 @@ instruct shr_logical_Reg_imm(mRegI dst, mRegI src, immI8 shift) %{
 %}
 
 instruct shr_logical_Reg_imm_nonneg_mask(mRegI dst, mRegI src, immI_0_31 shift, immI_nonneg_mask mask) %{
+  predicate(MipsHasR2);   // MIPS32/64 r2 instructions (IRIX: MIPS IV)
   match(Set dst (AndI (URShiftI src shift) mask));
 
   format %{ "ext    $dst, $src, $shift, one-bits($mask) #@shr_logical_Reg_imm_nonneg_mask" %}
@@ -11482,7 +11499,7 @@ instruct shr_logical_Reg_imm_nonneg_mask(mRegI dst, mRegI src, immI_0_31 shift, 
 
 instruct rolI_Reg_immI_0_31(mRegI dst, immI_0_31 lshift, immI_0_31 rshift)
 %{
-  predicate(0 == ((n->in(1)->in(2)->get_int() + n->in(2)->in(2)->get_int()) & 0x1f));
+  predicate(MipsHasR2 && (0 == ((n->in(1)->in(2)->get_int() + n->in(2)->in(2)->get_int()) & 0x1f)));
   match(Set dst (OrI (LShiftI dst lshift) (URShiftI dst rshift)));
 
   ins_cost(100);
@@ -11498,7 +11515,7 @@ instruct rolI_Reg_immI_0_31(mRegI dst, immI_0_31 lshift, immI_0_31 rshift)
 
 instruct rolL_Reg_immI_0_31(mRegL dst, mRegL src, immI_32_63 lshift, immI_0_31 rshift)
 %{
-  predicate(0 == ((n->in(1)->in(2)->get_int() + n->in(2)->in(2)->get_int()) & 0x3f));
+  predicate(MipsHasR2 && (0 == ((n->in(1)->in(2)->get_int() + n->in(2)->in(2)->get_int()) & 0x3f)));
   match(Set dst (OrL (LShiftL src lshift) (URShiftL src rshift)));
 
   ins_cost(100);
@@ -11515,7 +11532,7 @@ instruct rolL_Reg_immI_0_31(mRegL dst, mRegL src, immI_32_63 lshift, immI_0_31 r
 
 instruct rolL_Reg_immI_32_63(mRegL dst, mRegL src, immI_0_31 lshift, immI_32_63 rshift)
 %{
-  predicate(0 == ((n->in(1)->in(2)->get_int() + n->in(2)->in(2)->get_int()) & 0x3f));
+  predicate(MipsHasR2 && (0 == ((n->in(1)->in(2)->get_int() + n->in(2)->in(2)->get_int()) & 0x3f)));
   match(Set dst (OrL (LShiftL src lshift) (URShiftL src rshift)));
 
   ins_cost(100);
@@ -11532,7 +11549,7 @@ instruct rolL_Reg_immI_32_63(mRegL dst, mRegL src, immI_0_31 lshift, immI_32_63 
 
 instruct rorI_Reg_immI_0_31(mRegI dst, mRegI src, immI_0_31 rshift, immI_0_31 lshift)
 %{
-  predicate(0 == ((n->in(1)->in(2)->get_int() + n->in(2)->in(2)->get_int()) & 0x1f));
+  predicate(MipsHasR2 && (0 == ((n->in(1)->in(2)->get_int() + n->in(2)->in(2)->get_int()) & 0x1f)));
   match(Set dst (OrI (URShiftI src rshift) (LShiftI src lshift)));
 
   ins_cost(100);
@@ -11549,7 +11566,7 @@ instruct rorI_Reg_immI_0_31(mRegI dst, mRegI src, immI_0_31 rshift, immI_0_31 ls
 
 instruct rorL_Reg_immI_0_31(mRegL dst, mRegL src, immI_0_31 rshift, immI_32_63 lshift)
 %{
-  predicate(0 == ((n->in(1)->in(2)->get_int() + n->in(2)->in(2)->get_int()) & 0x3f));
+  predicate(MipsHasR2 && (0 == ((n->in(1)->in(2)->get_int() + n->in(2)->in(2)->get_int()) & 0x3f)));
   match(Set dst (OrL (URShiftL src rshift) (LShiftL src lshift)));
 
   ins_cost(100);
@@ -11566,7 +11583,7 @@ instruct rorL_Reg_immI_0_31(mRegL dst, mRegL src, immI_0_31 rshift, immI_32_63 l
 
 instruct rorL_Reg_immI_32_63(mRegL dst, mRegL src, immI_32_63 rshift, immI_0_31 lshift)
 %{
-  predicate(0 == ((n->in(1)->in(2)->get_int() + n->in(2)->in(2)->get_int()) & 0x3f));
+  predicate(MipsHasR2 && (0 == ((n->in(1)->in(2)->get_int() + n->in(2)->in(2)->get_int()) & 0x3f)));
   match(Set dst (OrL (URShiftL src rshift) (LShiftL src lshift)));
 
   ins_cost(100);
@@ -13398,7 +13415,12 @@ instruct zerox_long_reg_reg(mRegL dst, mRegL src, immL_MaxUI mask)
     Register dst = $dst$$Register;
     Register src = $src$$Register;
 
-    __ dext(dst, src, 0, 32);
+    if (MipsHasR2) {
+      __ dext(dst, src, 0, 32);
+    } else {
+      __ dsll32(dst, src, 0);   // MIPS IV
+      __ dsrl32(dst, dst, 0);
+    }
   %}
   ins_pipe(ialu_regI_regI);
 %}
@@ -13413,7 +13435,13 @@ instruct combine_i2l(mRegL dst, mRegI src1, immL_MaxUI mask, mRegI src2, immI_32
     Register src1 = $src1$$Register;
     Register src2 = $src2$$Register;
 
-    if (src1 == dst) {
+    if (!MipsHasR2) {
+       // MIPS IV: (src2 << 32) | zero-extended src1; AT first, so any aliasing works
+       __ dsll32(AT, src1, 0);
+       __ dsrl32(AT, AT, 0);
+       __ dsll32(dst, src2, 0);
+       __ orr(dst, dst, AT);
+    } else if (src1 == dst) {
        __ dinsu(dst, src2, 32, 32);
     } else if (src2 == dst) {
        __ dsll32(dst, dst, 0);
@@ -13436,7 +13464,12 @@ instruct convI2L_reg_reg_zex(mRegL dst, mRegI src, immL_MaxUI mask)
     Register dst = $dst$$Register;
     Register src = $src$$Register;
 
-    __ dext(dst, src, 0, 32);
+    if (MipsHasR2) {
+      __ dext(dst, src, 0, 32);
+    } else {
+      __ dsll32(dst, src, 0);   // MIPS IV
+      __ dsrl32(dst, dst, 0);
+    }
   %}
   ins_pipe(ialu_regI_regI);
 %}
@@ -13450,7 +13483,12 @@ instruct convL2I2L_reg_reg_zex(mRegL dst, mRegL src, immL_MaxUI mask)
     Register dst = $dst$$Register;
     Register src = $src$$Register;
 
-    __ dext(dst, src, 0, 32);
+    if (MipsHasR2) {
+      __ dext(dst, src, 0, 32);
+    } else {
+      __ dsll32(dst, src, 0);   // MIPS IV
+      __ dsrl32(dst, dst, 0);
+    }
   %}
   ins_pipe(ialu_regI_regI);
 %}

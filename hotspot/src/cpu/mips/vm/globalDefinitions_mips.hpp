@@ -38,6 +38,15 @@ const bool CCallingConventionRequiresIntsAsLongs = false;
 
 #define SUPPORTS_NATIVE_CX8
 
+// Whether the CPU has MIPS32/64 release 2 (ext/ins/dext/dins, seb/seh, rotr, mul, madd...).
+// IRIX's R10000 family is MIPS IV: C2's instructs that need r2 are off (their predicates) or
+// use MIPS IV sequences.
+#ifdef TARGET_OS_FAMILY_irix
+const bool MipsHasR2 = false;
+#else
+const bool MipsHasR2 = true;
+#endif
+
 // Where an lw of a 64-bit field reads its low 32 bits (sign-extended), as Loongson's
 // little-endian code does with "lw" at the field's offset: offset 0 on little-endian, 4 on
 // big-endian (IRIX).
