@@ -32,6 +32,9 @@
 #include "asm/assembler.inline.hpp"
 #include "code/compiledIC.hpp"
 #include "code/debugInfo.hpp"
+#ifdef TARGET_ARCH_mips
+# include "vmreg_mips.inline.hpp"   // VMRegImpl::is_FloatRegister (IRIX: floats in debug info)
+#endif
 #include "code/debugInfoRec.hpp"
 #include "compiler/compileBroker.hpp"
 #include "compiler/disassembler.hpp"
@@ -727,6 +730,17 @@ void Compile::FillLocArray( int idx, MachSafePointNode* sfpt, Node *local,
 #endif //_LP64
     else if( (t->base() == Type::FloatBot || t->base() == Type::FloatCon) &&
                OptoReg::is_reg(regnum) ) {
+#if defined(MIPS) && defined(_LP64) && !defined(VM_LITTLE_ENDIAN)
+      // IRIX: a float is the low half of its 64-bit FPR, which the register save areas store
+      // with sdc1: bytes 4-7 on big-endian. Name it by the register's odd (low-word) VMReg,
+      // as C1 does on big-endian (LinearScan::append_scope_value_for_operand); RegisterMap::
+      // pd_location finds it 4 bytes into the saved register. Deoptimized at a safepoint poll,
+      // floats came back as the high half (0) before (tools/smoke8/DeoptFloat.java).
+      if (!Matcher::float_in_double() && OptoReg::as_VMReg(regnum)->is_FloatRegister() &&
+          (OptoReg::as_VMReg(regnum)->value() & 1) == 0) {
+        regnum = OptoReg::add(regnum, 1);
+      }
+#endif
       array->append(new_loc_value( _regalloc, regnum, Matcher::float_in_double()
                                    ? Location::float_in_dbl : Location::normal ));
     } else if( t->base() == Type::Int && OptoReg::is_reg(regnum) ) {

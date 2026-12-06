@@ -33,10 +33,16 @@
 #ifndef CORE
   // This is the hook for finding a register in an "well-known" location,
   // such as a register block of a predetermined format.
-  // Since there is none, we just return NULL.
-  // See registerMap_sparc.hpp for an example of grabbing registers
-  // from register save areas of a standard layout.
-   address pd_location(VMReg reg) const {return NULL;}
+  // IRIX (big-endian): a register's odd half, the low word (a float in an FPR; C2's and C1's
+  // debug info name floats by it), is 4 bytes into the saved 64-bit register. As the JDK 25
+  // port's registerMap_mips.hpp.
+  address pd_location(VMReg reg) const {
+    if (reg->is_reg() && (reg->value() & 1) != 0) {
+      address base = location(VMRegImpl::as_VMReg(reg->value() - 1));
+      return base == NULL ? NULL : base + VMRegImpl::stack_slot_size;
+    }
+    return NULL;
+  }
 #endif
 
   // no PD state to clear or copy:
