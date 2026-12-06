@@ -73,6 +73,14 @@ ifeq ($(OPENJDK_TARGET_OS), aix)
   GENDATA_FONT_CONFIG_SRC_PREFIX := aix.
 endif
 
+ifeq ($(OPENJDK_TARGET_OS), irix)
+  # IRIX's Type1 fonts (no libfontconfig on IRIX): from the JDK 25 IRIX port
+  GENDATA_FONT_CONFIG_SRC_DIR    := \
+      $(JDK_TOPDIR)/src/irix/classes/sun/awt/fontconfigs
+  GENDATA_FONT_CONFIG_SRC_FILES  := fontconfig.properties
+  GENDATA_FONT_CONFIG_SRC_PREFIX := irix.
+endif
+
 ###
 
 $(GENDATA_FONT_CONFIG_DST)/%.src: \
