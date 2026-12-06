@@ -3739,8 +3739,15 @@ montgomery_square(unsigned long a[], unsigned long n[],
 }
 
 // Swap words in a longword.
+// An int pair of the magnitude (most significant int first) read as one long: little-endian
+// puts the first int in the low half, so the halves are swapped; big-endian (IRIX) already
+// reads it high half first ("broken inverse in Montgomery multiply" with the swap).
 static unsigned long swap(unsigned long x) {
+#ifdef VM_LITTLE_ENDIAN
   return (x << 32) | (x >> 32);
+#else
+  return x;
+#endif
 }
 
 // Copy len longwords from s to d, word-swapping as we go.  The
