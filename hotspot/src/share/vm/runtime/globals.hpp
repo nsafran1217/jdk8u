@@ -76,6 +76,9 @@
 #ifdef TARGET_OS_FAMILY_bsd
 # include "globals_bsd.hpp"
 #endif
+#ifdef TARGET_OS_FAMILY_irix
+# include "globals_irix.hpp"
+#endif
 #ifdef TARGET_OS_ARCH_linux_x86
 # include "globals_linux_x86.hpp"
 #endif
@@ -87,6 +90,9 @@
 #endif
 #ifdef TARGET_OS_ARCH_linux_mips
 # include "globals_linux_mips.hpp"
+#endif
+#ifdef TARGET_OS_ARCH_irix_mips
+# include "globals_irix_mips.hpp"
 #endif
 #ifdef TARGET_OS_ARCH_linux_loongarch
 # include "globals_linux_loongarch.hpp"
@@ -117,6 +123,9 @@
 #endif
 #ifdef TARGET_OS_ARCH_bsd_zero
 # include "globals_bsd_zero.hpp"
+#endif
+#ifdef TARGET_OS_ARCH_irix_zero
+# include "globals_irix_zero.hpp"
 #endif
 #ifdef COMPILER1
 #ifdef TARGET_ARCH_x86
@@ -155,6 +164,9 @@
 #ifdef TARGET_OS_FAMILY_bsd
 # include "c1_globals_bsd.hpp"
 #endif
+#ifdef TARGET_OS_FAMILY_irix
+# include "c1_globals_irix.hpp"
+#endif
 #endif
 #ifdef COMPILER2
 #ifdef TARGET_ARCH_x86
@@ -192,6 +204,9 @@
 #endif
 #ifdef TARGET_OS_FAMILY_bsd
 # include "c2_globals_bsd.hpp"
+#endif
+#ifdef TARGET_OS_FAMILY_irix
+# include "c2_globals_irix.hpp"
 #endif
 #endif
 #ifdef SHARK

@@ -58,6 +58,10 @@
 #  include <mach/mach_time.h>
 # endif
 #endif
+#ifdef TARGET_OS_FAMILY_irix
+# include "jvm_irix.h"
+# include <setjmp.h>
+#endif
 
 class AgentLibrary;
 
@@ -860,11 +864,18 @@ class os: AllStatic {
 # include "os_posix.hpp"
 # include "os_bsd.hpp"
 #endif
+#ifdef TARGET_OS_FAMILY_irix
+# include "os_posix.hpp"
+# include "os_irix.hpp"
+#endif
 #ifdef TARGET_OS_ARCH_linux_x86
 # include "os_linux_x86.hpp"
 #endif
 #ifdef TARGET_OS_ARCH_linux_mips
 # include "os_linux_mips.hpp"
+#endif
+#ifdef TARGET_OS_ARCH_irix_mips
+# include "os_irix_mips.hpp"
 #endif
 #ifdef TARGET_OS_ARCH_linux_loongarch
 # include "os_linux_loongarch.hpp"
@@ -901,6 +912,9 @@ class os: AllStatic {
 #endif
 #ifdef TARGET_OS_ARCH_bsd_zero
 # include "os_bsd_zero.hpp"
+#endif
+#ifdef TARGET_OS_ARCH_irix_zero
+# include "os_irix_zero.hpp"
 #endif
 
  public:

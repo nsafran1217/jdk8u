@@ -23,7 +23,8 @@
  */
 
 #include "precompiled/precompiled.hpp"
-#ifndef __APPLE__
+// Not on macOS (no POSIX unnamed semaphores) or IRIX (no sem_timedwait: semaphore_irix.cpp).
+#if !defined(__APPLE__) && !defined(IRIX)
 #include "runtime/os.hpp"
 // POSIX unamed semaphores are not supported on OS X.
 #include "semaphore_posix.hpp"

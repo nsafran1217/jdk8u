@@ -164,6 +164,9 @@
 #ifdef TARGET_OS_ARCH_linux_mips
 # include "vmStructs_linux_mips.hpp"
 #endif
+#ifdef TARGET_OS_ARCH_irix_mips
+# include "vmStructs_irix_mips.hpp"
+#endif
 #ifdef TARGET_OS_ARCH_linux_loongarch
 # include "vmStructs_linux_loongarch.hpp"
 #endif
@@ -175,6 +178,9 @@
 #endif
 #ifdef TARGET_OS_ARCH_bsd_zero
 # include "vmStructs_bsd_zero.hpp"
+#endif
+#ifdef TARGET_OS_ARCH_irix_zero
+# include "vmStructs_irix_zero.hpp"
 #endif
 #if INCLUDE_ALL_GCS
 #include "gc_implementation/concurrentMarkSweep/compactibleFreeListSpace.hpp"

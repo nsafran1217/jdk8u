@@ -68,6 +68,9 @@
 #ifdef TARGET_OS_FAMILY_bsd
 # include "c2_globals_bsd.hpp"
 #endif
+#ifdef TARGET_OS_FAMILY_irix
+# include "c2_globals_irix.hpp"
+#endif
 
 //
 // Defines all globals flags used by the server compiler.

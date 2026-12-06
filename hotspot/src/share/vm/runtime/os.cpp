@@ -67,6 +67,9 @@
 #ifdef TARGET_OS_FAMILY_bsd
 # include "os_bsd.inline.hpp"
 #endif
+#ifdef TARGET_OS_FAMILY_irix
+# include "os_irix.inline.hpp"
+#endif
 
 # include <signal.h>
 
@@ -892,12 +895,19 @@ void os::print_date_and_time(outputStream *st, char* buf, size_t buflen) {
 
   struct tm tz;
   if (localtime_pd(&tloc, &tz) != NULL) {
+#ifdef IRIX
+    // IRIX's wcsftime has the XPG4 prototype (a char format).
+    if (::strftime(buf, buflen, "%Z", &tz) > 0) {
+      st->print_cr("timezone: %s", buf);
+    }
+#else
     wchar_t w_buf[80];
     size_t n = ::wcsftime(w_buf, 80, L"%Z", &tz);
     if (n > 0) {
       ::wcstombs(buf, w_buf, buflen);
       st->print_cr("timezone: %s", buf);
     }
+#endif
   }
 
   double t = os::elapsedTime();

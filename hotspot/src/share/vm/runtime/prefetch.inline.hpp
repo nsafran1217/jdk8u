@@ -49,6 +49,9 @@
 #ifdef TARGET_OS_ARCH_linux_mips
 # include "prefetch_linux_mips.inline.hpp"
 #endif
+#ifdef TARGET_OS_ARCH_irix_mips
+# include "prefetch_irix_mips.inline.hpp"
+#endif
 #ifdef TARGET_OS_ARCH_linux_loongarch
 # include "prefetch_linux_loongarch.inline.hpp"
 #endif
@@ -77,6 +80,9 @@
 #endif
 #ifdef TARGET_OS_ARCH_bsd_zero
 # include "prefetch_bsd_zero.inline.hpp"
+#endif
+#ifdef TARGET_OS_ARCH_irix_zero
+# include "prefetch_irix_zero.inline.hpp"
 #endif
 
 #endif // SHARE_VM_RUNTIME_PREFETCH_INLINE_HPP

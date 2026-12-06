@@ -40,6 +40,9 @@
 #ifdef TARGET_OS_ARCH_linux_mips
 # include "atomic_linux_mips.inline.hpp"
 #endif
+#ifdef TARGET_OS_ARCH_irix_mips
+# include "atomic_irix_mips.inline.hpp"
+#endif
 #ifdef TARGET_OS_ARCH_linux_loongarch
 # include "atomic_linux_loongarch.inline.hpp"
 #endif
@@ -83,6 +86,9 @@
 #endif
 #ifdef TARGET_OS_ARCH_bsd_zero
 # include "atomic_bsd_zero.inline.hpp"
+#endif
+#ifdef TARGET_OS_ARCH_irix_zero
+# include "atomic_irix_zero.inline.hpp"
 #endif
 
 #endif // SHARE_VM_RUNTIME_ATOMIC_INLINE_HPP

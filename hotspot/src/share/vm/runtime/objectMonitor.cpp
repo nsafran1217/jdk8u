@@ -54,6 +54,9 @@
 #ifdef TARGET_OS_FAMILY_bsd
 # include "os_bsd.inline.hpp"
 #endif
+#ifdef TARGET_OS_FAMILY_irix
+# include "os_irix.inline.hpp"
+#endif
 #if INCLUDE_JFR
 #include "jfr/support/jfrFlush.hpp"
 #endif

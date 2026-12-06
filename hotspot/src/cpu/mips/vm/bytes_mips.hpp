@@ -179,6 +179,9 @@ class Bytes: AllStatic {
 #ifdef TARGET_OS_ARCH_linux_mips
 # include "bytes_linux_mips.inline.hpp"
 #endif
+#ifdef TARGET_OS_ARCH_irix_mips
+# include "bytes_irix_mips.inline.hpp"
+#endif
 #ifdef TARGET_OS_ARCH_solaris_mips
 # include "bytes_solaris_mips.inline.hpp"
 #endif

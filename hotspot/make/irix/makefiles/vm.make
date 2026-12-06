@@ -431,16 +431,17 @@ install_jvm: $(LIBJVM)
 #----------------------------------------------------------------------
 # Other files
 
-# Signal interposition library
-include $(MAKEFILES_DIR)/jsig.make
+# No signal interposition library: libjsig interposes sigaction via RTLD_NEXT, which IRIX
+# rld lacks (as the JDK 25 port). Signal chaining needs the application's handlers
+# installed before the VM's.
 
 # Serviceability agent
 include $(MAKEFILES_DIR)/saproc.make
 
 #----------------------------------------------------------------------
 
-build: $(LIBJVM) $(LAUNCHER) $(LIBJSIG) $(LIBJVM_DB) $(BUILDLIBSAPROC) dtraceCheck
+build: $(LIBJVM) $(LAUNCHER) $(LIBJVM_DB) $(BUILDLIBSAPROC) dtraceCheck
 
-install: install_jvm install_jsig install_saproc
+install: install_jvm install_saproc
 
 .PHONY: default build install install_jvm $(HS_ALT_MAKE)/$(Platform_os_family)/makefiles/$(BUILDARCH).make $(HS_ALT_MAKE)/$(Platform_os_family)/makefiles/vm.make

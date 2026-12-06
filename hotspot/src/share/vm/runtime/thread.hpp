@@ -1720,6 +1720,9 @@ public:
 #ifdef TARGET_OS_ARCH_linux_mips
 # include "thread_linux_mips.hpp"
 #endif
+#ifdef TARGET_OS_ARCH_irix_mips
+# include "thread_irix_mips.hpp"
+#endif
 #ifdef TARGET_OS_ARCH_linux_loongarch
 # include "thread_linux_loongarch.hpp"
 #endif
@@ -1755,6 +1758,9 @@ public:
 #endif
 #ifdef TARGET_OS_ARCH_bsd_zero
 # include "thread_bsd_zero.hpp"
+#endif
+#ifdef TARGET_OS_ARCH_irix_zero
+# include "thread_irix_zero.hpp"
 #endif
 
 

@@ -60,6 +60,9 @@ class ThreadLocalStorage : AllStatic {
 #ifdef TARGET_OS_ARCH_linux_mips
 # include "threadLS_linux_mips.hpp"
 #endif
+#ifdef TARGET_OS_ARCH_irix_mips
+# include "threadLS_irix_mips.hpp"
+#endif
 #ifdef TARGET_OS_ARCH_linux_loongarch
 # include "threadLS_linux_loongarch.hpp"
 #endif
@@ -95,6 +98,9 @@ class ThreadLocalStorage : AllStatic {
 #endif
 #ifdef TARGET_OS_ARCH_bsd_zero
 # include "threadLS_bsd_zero.hpp"
+#endif
+#ifdef TARGET_OS_ARCH_irix_zero
+# include "threadLS_irix_zero.hpp"
 #endif
 
 #ifndef SOLARIS

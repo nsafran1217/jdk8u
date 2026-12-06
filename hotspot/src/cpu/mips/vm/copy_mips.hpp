@@ -32,6 +32,9 @@
 #ifdef TARGET_OS_ARCH_linux_mips
 # include "copy_linux_mips.inline.hpp"
 #endif
+#ifdef TARGET_OS_ARCH_irix_mips
+# include "copy_irix_mips.inline.hpp"
+#endif
 #ifdef TARGET_OS_ARCH_solaris_mips
 # include "copy_solaris_mips.inline.hpp"
 #endif
