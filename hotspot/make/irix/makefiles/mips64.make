@@ -24,14 +24,14 @@
 #
 
 # Not included in includeDB because it has no dependencies
-Obj_Files += linux_mips.o
+Obj_Files += irix_mips.o
 
 # The copied fdlibm routines in sharedRuntimeTrig.o must not be optimized
 OPT_CFLAGS/sharedRuntimeTrig.o = $(OPT_CFLAGS/NOOPT)
 # The copied fdlibm routines in sharedRuntimeTrans.o must not be optimized
 OPT_CFLAGS/sharedRuntimeTrans.o = $(OPT_CFLAGS/NOOPT)
 # Must also specify if CPU is little endian
-CFLAGS += -DVM_LITTLE_ENDIAN
+# IRIX is big-endian: no VM_LITTLE_ENDIAN (Loongson's Linux port is little-endian only)
 
 CFLAGS += -DSICORTEX_ERRATA
 

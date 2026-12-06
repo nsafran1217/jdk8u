@@ -64,8 +64,14 @@ void InterpreterMacroAssembler::get_method(Register reg) {
 void InterpreterMacroAssembler::get_2_byte_integer_at_bcp(Register reg, Register tmp, int offset) {
   // The runtime address of BCP may be unaligned.
   // Refer to the SPARC implementation.
+  // The result is the u2 in native byte order (callers hswap/huswap Java-order operands).
+#ifdef VM_LITTLE_ENDIAN
   lbu(reg, BCP, offset+1);
   lbu(tmp, BCP, offset);
+#else
+  lbu(reg, BCP, offset);
+  lbu(tmp, BCP, offset+1);
+#endif
   dsll(reg, reg, 8);
   daddu(reg, tmp, reg);
 }
@@ -73,6 +79,8 @@ void InterpreterMacroAssembler::get_2_byte_integer_at_bcp(Register reg, Register
 void InterpreterMacroAssembler::get_4_byte_integer_at_bcp(Register reg, Register tmp, int offset) {
   assert(reg != tmp, "need separate temp register");
   if (offset & 3) { // Offset unaligned?
+    // The u4 in native byte order, as the aligned lwu below gives it.
+#ifdef VM_LITTLE_ENDIAN
     lbu(reg, BCP, offset+3);
     lbu(tmp, BCP, offset+2);
     dsll(reg, reg, 8);
@@ -83,6 +91,18 @@ void InterpreterMacroAssembler::get_4_byte_integer_at_bcp(Register reg, Register
     lbu(tmp, BCP, offset);
     dsll(reg, reg, 8);
     daddu(reg, tmp, reg);
+#else
+    lbu(reg, BCP, offset);
+    lbu(tmp, BCP, offset+1);
+    dsll(reg, reg, 8);
+    daddu(reg, tmp, reg);
+    lbu(tmp, BCP, offset+2);
+    dsll(reg, reg, 8);
+    daddu(reg, tmp, reg);
+    lbu(tmp, BCP, offset+3);
+    dsll(reg, reg, 8);
+    daddu(reg, tmp, reg);
+#endif
   } else {
     lwu(reg, BCP, offset);
   }
@@ -224,7 +244,7 @@ void InterpreterMacroAssembler::load_earlyret_value(TosState state) {
   // Clean up tos value in the thread object
   move(AT, (int)ilgl);
   sw(AT, tos_addr);
-  sw(R0, thread, in_bytes(JvmtiThreadState::earlyret_value_offset()));
+  sd(R0, thread, in_bytes(JvmtiThreadState::earlyret_value_offset()));   // the whole jvalue
 }
 
 
@@ -263,9 +283,11 @@ void InterpreterMacroAssembler::check_and_handle_earlyret(Register java_thread) 
 void InterpreterMacroAssembler::get_unsigned_2_byte_index_at_bcp(Register reg,
                                                                  int bcp_offset) {
   assert(bcp_offset >= 0, "bcp is still pointing to start of bytecode");
+  // Java (big-endian) order. No "ins": it is MIPS32r2, not MIPS IV.
   lbu(AT, BCP, bcp_offset);
   lbu(reg, BCP, bcp_offset + 1);
-  ins(reg, AT, 8, 8);
+  dsll(AT, AT, 8);
+  orr(reg, reg, AT);
 }
 
 
@@ -316,7 +338,7 @@ void InterpreterMacroAssembler::get_cache_and_index_and_bytecode_at_bcp(Register
   // little-endian machines allow us that.
   dsll(AT, index, Address::times_ptr);
   daddu(AT, cache, AT);
-  lw(bytecode, AT, in_bytes(ConstantPoolCache::base_offset() + ConstantPoolCacheEntry::indices_offset()));
+  lw(bytecode, AT, in_bytes(ConstantPoolCache::base_offset() + ConstantPoolCacheEntry::indices_offset()) + lo_word_offset_in_bytes);
   if(os::is_MP()) {
     sync(); // load acquire
   }
@@ -433,9 +455,15 @@ void InterpreterMacroAssembler::push_ptr(Register r) {
 }
 
 void InterpreterMacroAssembler::push_i(Register r) {
-  // For compatibility reason, don't change to sw.
   daddiu(SP, SP, - Interpreter::stackElementSize);
+#ifdef VM_LITTLE_ENDIAN
+  // For compatibility reason, don't change to sw.
   sd(r, SP, 0);
+#else
+  // Big-endian (IRIX): an int is bytes 0-3 of its slot, as HotSpot's shared code
+  // (StackValueCollection::int_at, JNITypes) reads it on 64-bit big-endian machines.
+  sw(r, SP, 0);
+#endif
 }
 
 void InterpreterMacroAssembler::push_l(Register r) {
@@ -1644,7 +1672,8 @@ void InterpreterMacroAssembler::narrow(Register result) {
   addiu(AT, T9, -T_BYTE);
   bne(AT, R0, notByte);
   delayed()->nop();
-  seb(result, result);
+  sll(result, result, 24);   // seb: MIPS32r2, not MIPS IV
+  sra(result, result, 24);
   beq(R0, R0, done);
   delayed()->nop();
 
@@ -1657,7 +1686,8 @@ void InterpreterMacroAssembler::narrow(Register result) {
   delayed()->nop();
 
   bind(notChar);
-  seh(result, result);
+  sll(result, result, 16);   // seh: MIPS32r2, not MIPS IV
+  sra(result, result, 16);
 
   // Nothing to do for T_INT
   bind(done);
@@ -1706,7 +1736,7 @@ void InterpreterMacroAssembler::profile_obj_type(Register obj, const Address& md
   xorr(obj, obj, AT);
 
   assert(TypeEntries::type_klass_mask == -4, "must be");
-  dextm(AT, obj, 2, 62);
+  dsrl(AT, obj, 2);   // bits 2..63 (dextm: MIPS64r2, not MIPS IV)
   beq(AT, R0, next);
   delayed()->nop();
 
@@ -1736,7 +1766,7 @@ void InterpreterMacroAssembler::profile_obj_type(Register obj, const Address& md
   }
   xorr(obj, obj, AT);
   assert(TypeEntries::type_klass_mask == -4, "must be");
-  dextm(AT, obj, 2, 62);
+  dsrl(AT, obj, 2);   // bits 2..63 (dextm: MIPS64r2, not MIPS IV)
   beq(AT, R0, next);
   delayed()->nop();
 

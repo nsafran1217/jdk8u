@@ -60,9 +60,17 @@ public:
   //
   // See: [runtime/javaCalls.hpp]
 
+#ifdef VM_LITTLE_ENDIAN
   static inline void    put_int(jint  from, intptr_t *to)           { *(intptr_t *)(to +   0  ) =  from; }
   static inline void    put_int(jint  from, intptr_t *to, int& pos) { *(intptr_t *)(to + pos++) =  from; }
   static inline void    put_int(jint *from, intptr_t *to, int& pos) { *(intptr_t *)(to + pos++) = *from; }
+#else
+  // Big-endian (IRIX): the int is bytes 0-3 of the slot (the interpreter's lw/sw at offset 0).
+  // The whole slot is written (the int in its high half) so that no stale bytes remain.
+  static inline void    put_int(jint  from, intptr_t *to)           { *(intptr_t *)(to +   0  ) =  (intptr_t)((uintptr_t)(juint)from << 32); }
+  static inline void    put_int(jint  from, intptr_t *to, int& pos) { *(intptr_t *)(to + pos++) =  (intptr_t)((uintptr_t)(juint)from << 32); }
+  static inline void    put_int(jint *from, intptr_t *to, int& pos) { *(intptr_t *)(to + pos++) =  (intptr_t)((uintptr_t)(juint)*from << 32); }
+#endif
 
   // Longs are stored in native format in one JavaCallArgument slot at
   // *(to).

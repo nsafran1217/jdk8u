@@ -213,7 +213,7 @@ address TemplateInterpreterGenerator::generate_return_entry_for(TosState state, 
   const Register flags = cache;
   __ dsll(AT, index, Address::times_ptr);
   __ daddu(AT, cache, AT);
-  __ lw(flags, AT, in_bytes(ConstantPoolCache::base_offset() + ConstantPoolCacheEntry::flags_offset()));
+  __ lw(flags, AT, in_bytes(ConstantPoolCache::base_offset() + ConstantPoolCacheEntry::flags_offset()) + lo_word_offset_in_bytes);
   __ andi(flags, flags, ConstantPoolCacheEntry::parameter_size_mask);
   __ dsll(AT, flags, Interpreter::stackElementScale());
   __ daddu(SP, SP, AT);
@@ -669,9 +669,14 @@ address InterpreterGenerator::generate_accessor_entry(void) {
     // read first instruction word and extract bytecode @ 1 and index @ 2
     __ ld(T3, Rmethod, in_bytes(Method::const_offset()));
     __ lw(T3, T3, in_bytes(ConstMethod::codes_offset()));
+#ifdef VM_LITTLE_ENDIAN
     // Shift codes right to get the index on the right.
     // The bytecode fetched looks like <index><0xb4><0x2a>
     __ dsrl(T3, T3, 2 * BitsPerByte);
+#else
+    // Big-endian: <0x2a><0xb4><index>; the (rewritten, native-order) index is the low half
+    __ andi(T3, T3, 0xffff);
+#endif
     // FIXME: maybe it's wrong
     __ dsll(T3, T3, exact_log2(in_words(ConstantPoolCacheEntry::size())));
     __ ld(T2, T2, ConstantPool::cache_offset_in_bytes());
@@ -693,7 +698,7 @@ address InterpreterGenerator::generate_accessor_entry(void) {
     + ConstantPoolCacheEntry::indices_offset()));
     __ daddu(T1, T8, T1);
     __ daddu(T1, T1, T2);
-    __ lw(T1, T1, 0);
+    __ lw(T1, T1, lo_word_offset_in_bytes);   // low word of the 8-byte _indices
     __ dsrl(T1, T1, 2 * BitsPerByte);
     __ andi(T1, T1, 0xFF);
     __ daddiu(T1, T1, (-1) * Bytecodes::_getfield);
@@ -705,12 +710,12 @@ address InterpreterGenerator::generate_accessor_entry(void) {
     __ move(T1, in_bytes(ConstantPoolCache::base_offset() + ConstantPoolCacheEntry::f2_offset()));
     __ daddu(T1, T1, T8);
     __ daddu(T1, T1, T2);
-    __ lw(AT, T1, 0);
+    __ lw(AT, T1, lo_word_offset_in_bytes);   // low word of the 8-byte _f2 (the field offset)
 
     __ move(T1, in_bytes(ConstantPoolCache::base_offset() + ConstantPoolCacheEntry::flags_offset()));
     __ daddu(T1, T1, T8);
     __ daddu(T1, T1, T2);
-    __ lw(T3, T1, 0);
+    __ lw(T3, T1, lo_word_offset_in_bytes);   // low word of the 8-byte _flags
 
     Label notByte, notBool, notShort, notChar, notObj;
 
@@ -1567,7 +1572,7 @@ address InterpreterGenerator::generate_normal_entry(bool synchronized) {
 
   // make sure method is not native & not abstract
 #ifdef ASSERT
-  __ ld(AT, Rmethod, in_bytes(Method::access_flags_offset()));
+  __ lw(AT, Rmethod, in_bytes(Method::access_flags_offset()));   // a 4-byte field (was ld: wrong on big-endian)
   {
     Label L;
     __ andi(T2, AT, JVM_ACC_NATIVE);

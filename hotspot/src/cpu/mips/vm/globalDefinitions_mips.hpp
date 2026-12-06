@@ -38,4 +38,13 @@ const bool CCallingConventionRequiresIntsAsLongs = false;
 
 #define SUPPORTS_NATIVE_CX8
 
+// Where an lw of a 64-bit field reads its low 32 bits (sign-extended), as Loongson's
+// little-endian code does with "lw" at the field's offset: offset 0 on little-endian, 4 on
+// big-endian (IRIX).
+#ifdef VM_LITTLE_ENDIAN
+const int lo_word_offset_in_bytes = 0;
+#else
+const int lo_word_offset_in_bytes = 4;
+#endif
+
 #endif // CPU_MIPS_VM_GLOBALDEFINITIONS_MIPS_HPP

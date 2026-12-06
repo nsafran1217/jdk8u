@@ -27,6 +27,7 @@
 #define CPU_MIPS_VM_BYTES_MIPS_HPP
 
 #include "memory/allocation.hpp"
+#include <string.h>
 
 class Bytes: AllStatic {
  public:
@@ -34,6 +35,7 @@ class Bytes: AllStatic {
   // of the underlying machine. For example, this is true for Intel x86, but false for Solaris
   // on Sparc.
   // we use mipsel, so return true
+#ifdef VM_LITTLE_ENDIAN
   static inline bool is_Java_byte_ordering_different(){ return true; }
 
 
@@ -166,6 +168,27 @@ class Bytes: AllStatic {
   static inline void put_Java_u2(address p, u2 x)     { put_native_u2(p, swap_u2(x)); }
   static inline void put_Java_u4(address p, u4 x)     { put_native_u4(p, swap_u4(x)); }
   static inline void put_Java_u8(address p, u8 x)     { put_native_u8(p, swap_u8(x)); }
+#else
+  // Big-endian MIPS (IRIX): Java byte order is the native order. Unaligned access goes
+  // through memcpy, which GCC turns into lwl/lwr, ldl/ldr (MIPS IV has both).
+  static inline bool is_Java_byte_ordering_different(){ return false; }
+
+  static inline u2   get_native_u2(address p)         { u2 x; memcpy(&x, p, sizeof(x)); return x; }
+  static inline u4   get_native_u4(address p)         { u4 x; memcpy(&x, p, sizeof(x)); return x; }
+  static inline u8   get_native_u8(address p)         { u8 x; memcpy(&x, p, sizeof(x)); return x; }
+
+  static inline void put_native_u2(address p, u2 x)   { memcpy(p, &x, sizeof(x)); }
+  static inline void put_native_u4(address p, u4 x)   { memcpy(p, &x, sizeof(x)); }
+  static inline void put_native_u8(address p, u8 x)   { memcpy(p, &x, sizeof(x)); }
+
+  static inline u2   get_Java_u2(address p)           { return get_native_u2(p); }
+  static inline u4   get_Java_u4(address p)           { return get_native_u4(p); }
+  static inline u8   get_Java_u8(address p)           { return get_native_u8(p); }
+
+  static inline void put_Java_u2(address p, u2 x)     { put_native_u2(p, x); }
+  static inline void put_Java_u4(address p, u4 x)     { put_native_u4(p, x); }
+  static inline void put_Java_u8(address p, u8 x)     { put_native_u8(p, x); }
+#endif // VM_LITTLE_ENDIAN
 
 
   // Efficient swapping of byte ordering

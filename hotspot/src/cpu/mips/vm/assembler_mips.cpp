@@ -750,20 +750,66 @@ void Assembler::jal(address entry) {
   has_delay_slot();
 }
 
+#ifdef ASSERT
+// The IRIX targets (R10000, R12000, R14000, R16000) implement MIPS IV and nothing later.
+// Loongson's code has r2 (SPECIAL3: ext/ins/dext/dins/seb/seh/wsbh, rotr), MIPS32 SPECIAL2
+// (mul, clz, madd), paired single, Loongson's own LWC2/SWC2/LDC2/SDC2 (gs*) and branch-likely
+// forms (which the port avoids, as all its native code: -mno-branch-likely). Every fastdebug
+// run checks every instruction the VM generates.
+static const char* non_mips4_reason(juint x) {
+  juint op = x >> 26;
+  juint rs = (x >> 21) & 0x1f;
+  juint rt = (x >> 16) & 0x1f;
+  juint sa = (x >> 6) & 0x1f;
+  juint funct = x & 0x3f;
+  switch (op) {
+    case 0x1f: return "SPECIAL3 (MIPS32/64 r2: ext/ins/dext/dins/seb/seh/wsbh/rdhwr)";
+    case 0x1c: return "SPECIAL2 (MIPS32: mul/clz/dclz/madd/msub)";
+    case 0x32: case 0x36: case 0x3a: case 0x3e: return "LWC2/LDC2/SWC2/SDC2 (Loongson gs*)";
+    case 0x14: case 0x15: case 0x16: case 0x17: return "branch-likely (beql/bnel/blezl/bgtzl)";
+    case 0x01:  // REGIMM
+      if (rt == 0x02 || rt == 0x03 || rt == 0x12 || rt == 0x13) return "branch-likely (bltzl/bgezl/bltzall/bgezall)";
+      if (rt == 0x1f) return "synci (MIPS32 r2)";
+      break;
+    case 0x11:  // COP1
+      if (rs == 0x08 && (rt & 0x2)) return "branch-likely (bc1fl/bc1tl)";
+      if (rs == 0x03 || rs == 0x07) return "mfhc1/mthc1 (MIPS32 r2)";
+      if (rs == 0x16) return "paired single (MIPS V)";
+      break;
+    case 0x00:  // SPECIAL
+      if ((funct == 0x02 || funct == 0x3a || funct == 0x3e) && rs == 1) return "rotr/drotr (r2)";
+      if ((funct == 0x06 || funct == 0x16) && sa == 1) return "rotrv/drotrv (r2)";
+      if ((funct == 0x08 || funct == 0x09) && (x & (1 << 10))) return "jr.hb/jalr.hb (r2)";
+      break;
+  }
+  return NULL;
+}
+#endif
+
 void Assembler::emit_long(int x) { // shadows AbstractAssembler::emit_long
   check_delay();
+#ifdef ASSERT
+  const char* why = non_mips4_reason((juint)x);
+  if (why != NULL) {
+    fatal(err_msg("not a MIPS IV instruction: 0x%08x, %s", (juint)x, why));
+  }
+#endif
   AbstractAssembler::emit_int32(x);
 }
 
-inline void Assembler::emit_data(int x) { emit_long(x); }
+// Data words are not instructions: not checked.
+inline void Assembler::emit_data(int x) {
+  check_delay();
+  AbstractAssembler::emit_int32(x);
+}
 inline void Assembler::emit_data(int x, relocInfo::relocType rtype) {
   relocate(rtype);
-  emit_long(x);
+  emit_data(x);
 }
 
 inline void Assembler::emit_data(int x, RelocationHolder const& rspec) {
   relocate(rspec);
-  emit_long(x);
+  emit_data(x);
 }
 
 inline void Assembler::check_delay() {

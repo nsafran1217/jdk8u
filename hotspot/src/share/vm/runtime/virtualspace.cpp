@@ -152,7 +152,7 @@ void ReservedSpace::initialize(size_t size, size_t alignment, bool large,
   char* base = NULL;
 
 #if defined MIPS && !defined ZERO
-  size_t opt_reg_addr = 5 * os::Linux::page_size();
+  size_t opt_reg_addr = 5 * os::vm_page_size();
   static int code_cache_init_flag = 1;
   if (UseCodeCacheAllocOpt && code_cache_init_flag && executable) {
     code_cache_init_flag = 0;

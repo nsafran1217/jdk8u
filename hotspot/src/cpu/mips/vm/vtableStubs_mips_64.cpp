@@ -247,7 +247,7 @@ VtableStub* VtableStubs::create_itable_stub(int itable_index) {
   __ delayed()->addiu(t2, t2, itableOffsetEntry::size() * wordSize);
 
   // We found a hit, move offset into T9
-  __ ld_ptr(t2, t2, itableOffsetEntry::offset_offset_in_bytes() - itableOffsetEntry::size() * wordSize);
+  __ lw(t2, t2, itableOffsetEntry::offset_offset_in_bytes() - itableOffsetEntry::size() * wordSize);   // an int (was ld_ptr: wrong on big-endian)
 
   // Compute itableMethodEntry.
   const int method_offset = (itableMethodEntry::size() * wordSize * itable_index) +

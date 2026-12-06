@@ -295,8 +295,9 @@ class MacroAssembler: public Assembler {
 
 
   // Sign extension
-  void sign_extend_short(Register reg)   { /*dsll32(reg, reg, 16); dsra32(reg, reg, 16);*/ seh(reg, reg); }
-  void sign_extend_byte(Register reg)  { /*dsll32(reg, reg, 24); dsra32(reg, reg, 24);*/ seb(reg, reg); }
+  // seh/seb are MIPS32r2: the shift pairs (MIPS IV)
+  void sign_extend_short(Register reg)   { dsll32(reg, reg, 16); dsra32(reg, reg, 16); }
+  void sign_extend_byte(Register reg)  { dsll32(reg, reg, 24); dsra32(reg, reg, 24); }
   void rem_s(FloatRegister fd, FloatRegister fs, FloatRegister ft, FloatRegister tmp);
   void rem_d(FloatRegister fd, FloatRegister fs, FloatRegister ft, FloatRegister tmp);
 

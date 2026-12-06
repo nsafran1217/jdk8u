@@ -66,7 +66,11 @@ address CompiledStaticCall::emit_to_interp_stub(CodeBuffer &cbuf) {
   __ relocate(static_stub_Relocation::spec(mark), 0);
 
   // Code stream for loading method may be changed.
+#ifdef TARGET_OS_FAMILY_irix
+  __ nop();   // synci is MIPS32r2 (SIGILL on R1x000); patching flushes with ICache (cacheflush(2))
+#else
   __ synci(R0, 0);
+#endif
 
   // Rmethod contains methodOop, it should be relocated for GC
   // static stub relocation also tags the methodOop in the code-stream.

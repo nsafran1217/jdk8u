@@ -636,7 +636,7 @@ void TemplateTable::locals_index_wide(Register reg) {
 void TemplateTable::wide_iload() {
   transition(vtos, itos);
   locals_index_wide(T2);
-  __ ld(FSR, T2, 0);
+  __ lw(FSR, T2, 0);   // an int: bytes 0-3 of the slot on big-endian (was ld)
 }
 
 // used register T2
@@ -1033,7 +1033,7 @@ void TemplateTable::wide_istore() {
   transition(vtos, vtos);
   __ pop_i(FSR);
   locals_index_wide(T2);
-  __ sd(FSR, T2, 0);
+  __ sw(FSR, T2, 0);   // an int: bytes 0-3 of the slot on big-endian (was sd)
 }
 
 void TemplateTable::wide_lstore() {
@@ -1444,7 +1444,7 @@ void TemplateTable::iop2(Operation op) {
   switch (op) {
     case add  : __ addu32(FSR, SSR, FSR); break;
     case sub  : __ subu32(FSR, SSR, FSR); break;
-    case mul  : __ mul(FSR, SSR, FSR);    break;
+    case mul  : __ mult(SSR, FSR); __ mflo(FSR); break;   // mul: MIPS32, not MIPS IV
     case _and : __ andr(FSR, SSR, FSR);   break;
     case _or  : __ orr(FSR, SSR, FSR);    break;
     case _xor : __ xorr(FSR, SSR, FSR);   break;
@@ -1750,13 +1750,15 @@ void TemplateTable::convert() {
       __ cvt_d_w(FSF, FSF);
       break;
     case Bytecodes::_i2b:
-      __ seb(FSR, FSR);
+      __ sll(FSR, FSR, 24);   // seb: MIPS32r2, not MIPS IV
+      __ sra(FSR, FSR, 24);
       break;
     case Bytecodes::_i2c:
       __ andi(FSR, FSR, 0xFFFF);  // truncate upper 56 bits
       break;
     case Bytecodes::_i2s:
-      __ seh(FSR, FSR);
+      __ sll(FSR, FSR, 16);   // seh: MIPS32r2, not MIPS IV
+      __ sra(FSR, FSR, 16);
       break;
     case Bytecodes::_l2i:
       __ sll(FSR, FSR, 0);
@@ -1979,8 +1981,8 @@ void TemplateTable::branch(bool is_jsr, bool is_wide) {
     // Adjust the bcp in BCP by the displacement in A7
     __ daddu(BCP, BCP, A7);
     // jsr returns atos that is not an oop
-    // Push return address
-    __ push_i(FSR);
+    // Push return address: a whole slot, as astore/ret move it (ld/sd), not an int
+    __ push_ptr(FSR);
     // jsr returns vtos
     __ dispatch_only_noverify(vtos);
 
@@ -4102,7 +4104,7 @@ void TemplateTable::_new() {
 
   // make sure klass is initialized & doesn't have finalizer
   // make sure klass is fully initialized
-  __ lhu(T1, T3, in_bytes(InstanceKlass::init_state_offset()));
+  __ lbu(T1, T3, in_bytes(InstanceKlass::init_state_offset()));   // a u1 (was lhu: wrong on big-endian)
   __ daddiu(AT, T1, - (int)InstanceKlass::fully_initialized);
   __ bne(AT, R0, slow_case);
   __ delayed()->nop();

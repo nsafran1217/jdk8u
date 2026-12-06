@@ -120,9 +120,8 @@ void MethodHandles::jump_from_method_handle(MacroAssembler* _masm, Register meth
     // compiled code in threads for which the event is enabled.  Check here for
     // interp_only_mode if these events CAN be enabled.
     Register rthread = TREG;
-    // interp_only is an int, on little endian it is sufficient to test the byte only
-    // Is a cmpl faster?
-    __ lbu(AT, rthread, in_bytes(JavaThread::interp_only_mode_offset()));
+    // interp_only is an int: test all of it (the low byte only works on little-endian)
+    __ lw(AT, rthread, in_bytes(JavaThread::interp_only_mode_offset()));
     __ beq(AT, R0, run_compiled_code);
     __ delayed()->nop();
     __ ld(T9, method, in_bytes(Method::interpreter_entry_offset()));

@@ -32,7 +32,7 @@
 class ICache : public AbstractICache {
  public:
   enum {
-    stub_size      = 2 * BytesPerInstWord, // Size of the icache flush stub in bytes
+    stub_size      = 4 * BytesPerInstWord, // Size of the icache flush stub in bytes (IRIX: cacheflush(2), a fake stub)
     line_size      = 32,  // flush instruction affects a dword
     log2_line_size = 5    // log2(line_size)
   };

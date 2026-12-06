@@ -243,7 +243,7 @@ else
 endif
 
 generic_buildcore: $(HOTSPOT_SCRIPT)
-ifeq ($(HS_ARCH),ppc)
+ifneq (,$(filter ppc mips,$(HS_ARCH)))
   ifeq ($(ARCH_DATA_MODEL),64)
 	$(MKDIR) -p $(OUTPUTDIR)
 	$(CD) $(OUTPUTDIR); \

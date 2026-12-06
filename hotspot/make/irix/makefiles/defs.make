@@ -59,6 +59,11 @@ ifeq ($(findstring true, $(JVM_VARIANT_ZERO) $(JVM_VARIANT_ZEROSHARK)), true)
   ARCH             = zero
 endif
 
+# hotspot-spec.gmk passes ARCH=mips (OPENJDK_TARGET_CPU_ARCH); the shared defs.make wants mips64
+ifeq ($(ARCH), mips)
+  ARCH=mips64
+endif
+
 # mips (N64 only)
 ifeq ($(ARCH), mips64)
   ARCH_DATA_MODEL  = 64

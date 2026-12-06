@@ -2293,26 +2293,40 @@ RegisterOrConstant MacroAssembler::delayed_value_impl(intptr_t* delayed_value_ad
   return RegisterOrConstant(tmp);
 }
 
+// hswap, huswap and swap turn a bytecode operand (Java byte order) loaded in native order into
+// its value: a signed short, an unsigned short, an int (sign-extended). On big-endian MIPS
+// (IRIX) native order is Java order: only the extension is left.
 void MacroAssembler::hswap(Register reg) {
+#ifdef VM_LITTLE_ENDIAN
   //short
   //andi(reg, reg, 0xffff);
   srl(AT, reg, 8);
   sll(reg, reg, 24);
   sra(reg, reg, 16);
   orr(reg, reg, AT);
+#else
+  sll(reg, reg, 16);
+  sra(reg, reg, 16);
+#endif
 }
 
 void MacroAssembler::huswap(Register reg) {
+#ifdef VM_LITTLE_ENDIAN
   dsrl(AT, reg, 8);
   dsll(reg, reg, 24);
   dsrl(reg, reg, 16);
   orr(reg, reg, AT);
+#endif
   andi(reg, reg, 0xffff);
 }
 
 // something funny to do this will only one more register AT
 // 32 bits
 void MacroAssembler::swap(Register reg) {
+#ifndef VM_LITTLE_ENDIAN
+  sll(reg, reg, 0);   // big-endian: already the value; keep the int sign-extended
+  return;
+#endif
   srl(AT, reg, 8);
   sll(reg, reg, 24);
   orr(reg, reg, AT);
@@ -2558,6 +2572,7 @@ void MacroAssembler::rem_d(FloatRegister fd, FloatRegister fs, FloatRegister ft,
 //    FailureLabel
 
 
+#ifdef COMPILER2
 // obj: object to lock
 // box: on-stack box address (displaced header location) - KILLED
 // tmp: tmp -- KILLED
@@ -2873,6 +2888,7 @@ void MacroAssembler::fast_unlock(Register objReg, Register boxReg, Register tmpR
       if (EmitSync & 32768) { nop() ; }
     }
 }
+#endif // COMPILER2
 
 void MacroAssembler::align(int modulus) {
   while (offset() % modulus != 0) nop();

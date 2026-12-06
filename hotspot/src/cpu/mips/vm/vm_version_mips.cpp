@@ -265,6 +265,20 @@ void VM_Version::get_processor_features() {
 
   clean_cpuFeatures();
 
+#ifdef TARGET_OS_FAMILY_irix
+  // IRIX runs on R10000/R12000/R14000/R16000: plain MIPS IV. No cpucfg (its probe executes
+  // an illegal instruction on purpose), no /proc/cpuinfo, no Loongson extensions. All the
+  // sync points kept (UseSyncLevel 10000): R1x000 are sequentially consistent, so they are cheap.
+  _cpuFeatures = CPU_LLSYNC | CPU_TGTSYNC | CPU_ULSYNC;
+  _is_cpucfg_instruction_supported = false;
+  if (!FLAG_IS_DEFAULT(UseCountLeadingZerosInstructionMIPS64) && UseCountLeadingZerosInstructionMIPS64) {
+    warning("clz/dclz are not MIPS IV instructions");
+  }
+  FLAG_SET_DEFAULT(UseCountLeadingZerosInstructionMIPS64, false);
+  // The code cache at a fixed low address (5 pages) is too close to IRIX's page 0, which
+  // GL maps (irix-ports HANDOFF, page 0): let the OS place it.
+  FLAG_SET_DEFAULT(UseCodeCacheAllocOpt, false);
+#else
   // test if cpucfg instruction is supported
   VM_Version::_is_determine_cpucfg_supported_running = true;
   __asm__ __volatile__(
@@ -284,6 +298,7 @@ void VM_Version::get_processor_features() {
   } else {
     _cpuFeatures = get_feature_flags_by_cpuinfo(0);
   }
+#endif // TARGET_OS_FAMILY_irix
 
   _supports_cx8 = true;
 
@@ -478,12 +493,14 @@ void VM_Version::get_processor_features() {
     }
   }
 
+#ifdef COMPILER2
   if (FLAG_IS_DEFAULT(UseMontgomeryMultiplyIntrinsic)) {
     UseMontgomeryMultiplyIntrinsic = true;
   }
   if (FLAG_IS_DEFAULT(UseMontgomerySquareIntrinsic)) {
     UseMontgomerySquareIntrinsic = true;
   }
+#endif
 
   if (CriticalJNINatives) {
     if (FLAG_IS_CMDLINE(CriticalJNINatives)) {
@@ -501,10 +518,13 @@ void VM_Version::initialize() {
   if (stub_blob == NULL) {
     vm_exit_during_initialization("Unable to allocate get_cpu_info_stub");
   }
+#ifndef TARGET_OS_FAMILY_irix
+  // Loongson's cpucfg: not generated on IRIX (not a MIPS IV instruction; never called there)
   CodeBuffer c(stub_blob);
   VM_Version_StubGenerator g(&c);
   get_cpu_info_stub = CAST_TO_FN_PTR(get_cpu_info_stub_t,
                                      g.generate_get_cpu_info());
+#endif
 
   get_processor_features();
 }

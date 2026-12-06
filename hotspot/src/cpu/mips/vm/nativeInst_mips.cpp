@@ -526,8 +526,13 @@ static atomic_store128_ptr get_atomic_store128_func() {
   if (p != NULL)
     return p;
 
+#ifdef MAP_ANONYMOUS
   buf = (int *)mmap(NULL, 1024, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS,
                        -1, 0);
+#else
+  // IRIX: no MAP_ANONYMOUS, and UseLEXT1 (Loongson's gssq) is never on
+  ShouldNotReachHere();
+#endif
   buf[0] = 0x0085202d;
   buf[1] = (0x3a << 26) | (4 << 21) | (6 << 16) | 0x27;   /* gssq $a2, $a3, 0($a0) */
   buf[2] = 0x03e00008;

@@ -27,6 +27,40 @@
 #include "asm/macroAssembler.hpp"
 #include "runtime/icache.hpp"
 
+#ifdef TARGET_OS_FAMILY_irix
+#include <sys/cachectl.h>
+
+#define __ _masm->
+
+// The R10000 family's I-cache is not coherent with stores (Loongson 3's is, hence Loongson's
+// empty stub): new code is not seen by instruction fetch until the data cache is written back
+// and the I-cache invalidated. IRIX's cacheflush(2) does both over a range, on every CPU.
+// (iris doesn't model the incoherence: check JIT code on real hardware.)
+static int icache_flush(address addr, int lines, int magic) {
+  if (lines > 0) {
+    ::cacheflush((void*)addr, lines << ICache::log2_line_size, BCACHE);
+  }
+  return magic;
+}
+
+void ICacheStubGenerator::generate_icache_flush(ICache::flush_icache_stub_t* flush_icache_stub) {
+  address start = (address)icache_flush;
+  *flush_icache_stub = (ICache::flush_icache_stub_t)start;
+
+  // ICache::invalidate_range() requires its first call to be for the flush stub.
+  ICache::invalidate_range(start, 0);
+
+  {
+    StubCodeMark mark(this, "ICache", "fake_stub_for_inlined_icache_flush");
+    __ jr(RA);
+    __ delayed()->nop();
+  }
+}
+
+#undef __
+
+#else
+
 void ICacheStubGenerator::generate_icache_flush(ICache::flush_icache_stub_t* flush_icache_stub)
 {
 #define __ _masm->
@@ -39,3 +73,5 @@ void ICacheStubGenerator::generate_icache_flush(ICache::flush_icache_stub_t* flu
   *flush_icache_stub = (ICache::flush_icache_stub_t)start;
 #undef __
 }
+
+#endif
