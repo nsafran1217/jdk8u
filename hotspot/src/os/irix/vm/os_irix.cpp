@@ -317,35 +317,46 @@ void os::Irix::current_stack_base_and_size(address* base, size_t* size) {
   address bottom;
   size_t mapped;
   bool is_stack;
-  if (!mapping_containing(sp, &bottom, &mapped, &is_stack)) {
-    fatal("Cannot locate the current thread's stack mapping");
-  }
-  *base = bottom + mapped;
-  if (is_stack) {
-    // The primordial thread's stack grows on demand (MA_STACK) up to RLIMIT_STACK below its
-    // top; the mapping is only what is touched so far.
-    struct rlimit rlim;
-    size_t limit = 8 * M;
-    if (getrlimit(RLIMIT_STACK, &rlim) == 0 && rlim.rlim_cur != RLIM_INFINITY) {
-      limit = (size_t)rlim.rlim_cur;
+  for (int attempt = 0; ; attempt++) {
+    if (!mapping_containing(sp, &bottom, &mapped, &is_stack)) {
+      fatal("Cannot locate the current thread's stack mapping");
     }
-    // Keep a page of slack below, as Linux does for its primordial thread.
-    limit = align_size_down(MIN2(limit, (size_t)(64 * M)), os::vm_page_size()) - os::vm_page_size();
-    *size = MAX2(limit, mapped);
-  } else {
+    *base = bottom + mapped;
+    if (is_stack) {
+      // The primordial thread's stack grows on demand (MA_STACK) up to RLIMIT_STACK below its
+      // top; the mapping is only what is touched so far.
+      struct rlimit rlim;
+      size_t limit = 8 * M;
+      if (getrlimit(RLIMIT_STACK, &rlim) == 0 && rlim.rlim_cur != RLIM_INFINITY) {
+        limit = (size_t)rlim.rlim_cur;
+      }
+      // Keep a page of slack below, as Linux does for its primordial thread.
+      limit = align_size_down(MIN2(limit, (size_t)(64 * M)), os::vm_page_size()) - os::vm_page_size();
+      *size = MAX2(limit, mapped);
+      break;
+    }
     // libpthread mmaps stacks over 320K by themselves and keeps a save area 16 bytes below
     // the top (eoe/lib/libpthread/src/stk.c): the mapping's total size, then the guard size.
     // The /proc mapping can be larger than the stack (IRIX merges adjacent regions), so take
-    // the bounds from the save area when it is consistent.
+    // the bounds from the save area when it is consistent and holds sp.
     const uintptr_t* save = (const uintptr_t*)(*base - 16);
     uintptr_t total = save[0];
     uintptr_t guard = save[1];
     if (total > 20 * 16 * K && total <= mapped + guard && guard < total &&
-        is_size_aligned(total, os::vm_page_size()) && is_size_aligned(guard, os::vm_page_size())) {
+        is_size_aligned(total, os::vm_page_size()) && is_size_aligned(guard, os::vm_page_size()) &&
+        sp >= *base - (total - guard)) {
       *size = total - guard;
-    } else {
-      *size = mapped;
+      break;
     }
+    // stk_alloc mmaps a new stack and its guard read-write, writes the save area, then
+    // mprotects the guard. Until then the new stack's mapping joins the stack just below it:
+    // a thread that starts in that window (a compiler thread while the main thread makes the
+    // next one) sees the other thread's top and save area. Wait for the guard and read again.
+    if (attempt >= 200) {  // not a transient merge: the old fallback
+      *size = mapped;
+      break;
+    }
+    os::naked_short_sleep(1);
   }
   assert(sp >= *base - *size && sp < *base,
          err_msg("stack bounds: sp " PTR_FORMAT " mapping [" PTR_FORMAT ", " PTR_FORMAT ") %s, size " SIZE_FORMAT,
