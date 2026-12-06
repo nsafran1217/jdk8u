@@ -180,6 +180,14 @@ handleAvailable(FD fd, jlong *pbytes)
     RESTARTABLE(fstat64(fd, &buf64), result);
     if (result != -1) {
         mode = buf64.st_mode;
+#ifdef IRIX
+        /* IRIX pipes are STREAMS: FIONREAD reports 0, st_size is the bytes queued
+           (irix-ports tools/gate/FINDINGS.md, Pipes; as the JDK 25 IRIX port). */
+        if (S_ISFIFO(mode)) {
+            *pbytes = buf64.st_size;
+            return 1;
+        }
+#endif
         if (S_ISCHR(mode) || S_ISFIFO(mode) || S_ISSOCK(mode)) {
             int n;
             int result;

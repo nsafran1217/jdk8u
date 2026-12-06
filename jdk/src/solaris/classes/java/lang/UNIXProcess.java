@@ -346,6 +346,7 @@ final class UNIXProcess extends Process {
                 });
                 break;
 
+            case IRIX:      // close(2) waits for a blocked read, as on AIX: defer it
             case AIX:
                 stdin = (fds[0] == -1) ?
                         ProcessBuilder.NullOutputStream.INSTANCE :
@@ -435,6 +436,7 @@ final class UNIXProcess extends Process {
             case LINUX:
             case BSD:
             case AIX:
+            case IRIX:
                 // There is a risk that pid will be recycled, causing us to
                 // kill the wrong process!  So we only terminate processes
                 // that appear to still be running.  Even with this check,
