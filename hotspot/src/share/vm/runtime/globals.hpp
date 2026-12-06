@@ -2629,7 +2629,9 @@ class CommandLineFlags {
   develop(bool, GenerateRangeChecks, true,                                  \
           "Generate range checks for array accesses")                       \
                                                                             \
-  develop_pd(bool, ImplicitNullChecks,                                      \
+  /* IRIX: product, not develop (a constant in release builds): os_irix  \
+     turns it off at run time when rld maps page 0 for OpenGL. */         \
+  product_pd(bool, ImplicitNullChecks,                                      \
           "Generate code for implicit null checks")                         \
                                                                             \
   product_pd(bool, TrapBasedNullChecks,                                     \
