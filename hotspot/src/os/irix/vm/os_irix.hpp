@@ -78,7 +78,7 @@ class Irix {
 
   // IRIX has no MAP_ANONYMOUS: anonymous memory is a private mapping of /dev/zero.
   static int dev_zero_fd();
-  // The /proc (PIOCMAP) mapping that contains addr: [*bottom, *bottom + *size).
+  // The /proc (PIOCMAP_SGI) mapping that contains addr: [*bottom, *bottom + *size).
   // *is_stack is set if it is the auto-growing (primordial thread) stack.
   static bool mapping_containing(address addr, address* bottom, size_t* size, bool* is_stack);
   static bool is_primordial_thread();

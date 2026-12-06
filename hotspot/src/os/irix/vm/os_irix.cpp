@@ -234,7 +234,41 @@ int os::Irix::dev_zero_fd() {
   return fd;
 }
 
-// The /proc (PIOCMAP) mapping that contains addr.
+// The process's /proc mappings, read with PIOCMAP_SGI: a malloc'ed array ending in a zero entry,
+// or NULL. Not PIOCMAP, which takes no buffer size ("this interface is seriously busted since
+// there is no max length passed by the caller", irix/kern/fs/procfs/priface2.c): a mapping that
+// another thread adds between PIOCNMAP and PIOCMAP made the kernel write past the buffer (heap
+// stomps and bus errors at startup in the server VM, whose new threads read their stack
+// mappings while the main thread maps the next stacks).
+static prmap_sgi_t* read_proc_maps(int fd) {
+  int n = 0;
+  if (::ioctl(fd, PIOCNMAP, &n) != 0 || n <= 0) {
+    return NULL;
+  }
+  const int max_entries = 5000;  // the kernel's limit
+  for (int cap = MIN2(n + 32, max_entries); ; cap = MIN2(cap * 2, max_entries)) {
+    size_t bytes = (size_t)(cap + 1) * sizeof(prmap_sgi_t);
+    prmap_sgi_t* map = (prmap_sgi_t*)::malloc(bytes);
+    if (map == NULL) {
+      return NULL;
+    }
+    prmap_sgi_arg_t arg;
+    arg.pr_vaddr = (caddr_t)map;
+    arg.pr_size = bytes;
+    // Fills at most cap entries, then a zero entry; returns the number filled.
+    int got = ::ioctl(fd, PIOCMAP_SGI, &arg);
+    if (got >= 0 && (got < cap || cap == max_entries)) {
+      return map;
+    }
+    ::free(map);
+    if (got < 0) {
+      return NULL;
+    }
+    // Full: mappings may be missing. Retry with more room.
+  }
+}
+
+// The /proc mapping that contains addr.
 bool os::Irix::mapping_containing(address addr, address* bottom, size_t* size, bool* is_stack) {
   char path[32];
   jio_snprintf(path, sizeof(path), "/proc/%d", (int)getpid());
@@ -243,28 +277,20 @@ bool os::Irix::mapping_containing(address addr, address* bottom, size_t* size, b
     return false;
   }
   bool found = false;
-  int n = 0;
-  if (::ioctl(fd, PIOCNMAP, &n) == 0 && n > 0) {
-    // PIOCMAP writes n entries plus a terminating zero entry.
-    size_t bytes = (size_t)(n + 2) * sizeof(prmap_t);
-    prmap_t* map = (prmap_t*)::malloc(bytes);
-    if (map != NULL) {
-      memset(map, 0, bytes);
-      if (::ioctl(fd, PIOCMAP, map) == 0) {
-        for (int i = 0; i <= n && map[i].pr_size != 0; i++) {
-          address lo = (address)map[i].pr_vaddr;
-          address hi = lo + map[i].pr_size;
-          if (addr >= lo && addr < hi) {
-            *bottom = lo;
-            *size = map[i].pr_size;
-            *is_stack = (map[i].pr_mflags & MA_STACK) != 0;
-            found = true;
-            break;
-          }
-        }
+  prmap_sgi_t* map = read_proc_maps(fd);
+  if (map != NULL) {
+    for (int i = 0; map[i].pr_size != 0; i++) {
+      address lo = (address)map[i].pr_vaddr;
+      address hi = lo + map[i].pr_size;
+      if (addr >= lo && addr < hi) {
+        *bottom = lo;
+        *size = map[i].pr_size;
+        *is_stack = (map[i].pr_mflags & MA_STACK) != 0;
+        found = true;
+        break;
       }
-      ::free(map);
     }
+    ::free(map);
   }
   ::close(fd);
   return found;
@@ -321,7 +347,9 @@ void os::Irix::current_stack_base_and_size(address* base, size_t* size) {
       *size = mapped;
     }
   }
-  assert(sp >= *base - *size && sp < *base, "just checking");
+  assert(sp >= *base - *size && sp < *base,
+         err_msg("stack bounds: sp " PTR_FORMAT " mapping [" PTR_FORMAT ", " PTR_FORMAT ") %s, size " SIZE_FORMAT,
+                 p2i(sp), p2i(bottom), p2i(bottom + mapped), is_stack ? "MA_STACK" : "", *size));
 }
 
 void os::init_system_properties_values() {
