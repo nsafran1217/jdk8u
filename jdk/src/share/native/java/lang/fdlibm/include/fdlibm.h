@@ -87,6 +87,11 @@ extern  _LIB_VERSION_TYPE  _LIB_VERSION;
 #define _XOPEN_ fdlibm_xopen
 #define _POSIX_ fdlibm_posix
 
+#ifdef IRIX
+/* IRIX's <math.h> (force-included through irix_compat.h) declares the same SVID
+   struct exception and matherr. */
+#include <math.h>
+#else
 struct exception {
         int type;
         char *name;
@@ -94,6 +99,7 @@ struct exception {
         double arg2;
         double retval;
 };
+#endif
 
 #define HUGE            MAXFLOAT
 
@@ -156,7 +162,9 @@ extern double scalb __P((double, int));
 extern double scalb __P((double, double));
 #endif
 
+#ifndef IRIX
 extern int matherr __P((struct exception *));
+#endif
 
 /*
  * IEEE Test Vector
