@@ -102,6 +102,13 @@ AC_DEFUN([PLATFORM_EXTRACT_VARS_FROM_CPU],
       VAR_CPU_BITS=64
       VAR_CPU_ENDIAN=big
       ;;
+    mips64)
+      # IRIX N64 (big-endian). One HotSpot cpu/mips serves both endiannesses.
+      VAR_CPU=mips64
+      VAR_CPU_ARCH=mips
+      VAR_CPU_BITS=64
+      VAR_CPU_ENDIAN=big
+      ;;
     mips64el)
       VAR_CPU=mips64
       VAR_CPU_ARCH=mips
@@ -166,6 +173,11 @@ AC_DEFUN([PLATFORM_EXTRACT_VARS_FROM_OS],
       VAR_OS=aix
       VAR_OS_API=posix
       VAR_OS_ENV=aix
+      ;;
+    *irix*)
+      VAR_OS=irix
+      VAR_OS_API=posix
+      VAR_OS_ENV=irix
       ;;
     *)
       AC_MSG_ERROR([unsupported operating system $1])
@@ -393,7 +405,8 @@ AC_DEFUN([PLATFORM_SETUP_LEGACY_VARS],
     A_LP64="LP64:="
     # -D_LP64=1 is only set on linux and mac. Setting on windows causes diff in
     # unpack200.exe
-    if test "x$OPENJDK_TARGET_OS" = xlinux || test "x$OPENJDK_TARGET_OS" = xmacosx; then
+    if test "x$OPENJDK_TARGET_OS" = xlinux || test "x$OPENJDK_TARGET_OS" = xmacosx ||
+        test "x$OPENJDK_TARGET_OS" = xirix; then
       ADD_LP64="-D_LP64=1"
     fi
   fi

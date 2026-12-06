@@ -453,6 +453,12 @@ AC_DEFUN_ONCE([JDKOPT_SETUP_JDK_OPTIONS],
       else
         ENABLE_JFR=false
       fi
+    elif test "x$OPENJDK_TARGET_OS" = xirix; then
+      if test "x$enable_jfr" = "xyes"; then
+        AC_MSG_ERROR([IRIX does not support JFR])
+      else
+        ENABLE_JFR=false
+      fi
     else
       ENABLE_JFR=true
     fi

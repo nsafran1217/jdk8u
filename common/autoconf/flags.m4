@@ -167,7 +167,16 @@ AC_DEFUN_ONCE([FLAGS_SETUP_COMPILER_FLAGS_FOR_LIBS],
     C_FLAG_REORDER=''
     CXX_FLAG_REORDER=''
 
-    if test "x$OPENJDK_TARGET_OS" = xmacosx; then
+    if test "x$OPENJDK_TARGET_OS" = xirix; then
+      # IRIX rld has no $ORIGIN (it tries the literal path): the launcher sets
+      # LD_LIBRARY64_PATH instead. No version-script mapfiles (as on AIX): rld knows no
+      # symbol versioning, and the JDK 8 libraries work with everything exported.
+      SHARED_LIBRARY_FLAGS='-shared'
+      SET_EXECUTABLE_ORIGIN=''
+      SET_SHARED_LIBRARY_ORIGIN=''
+      SET_SHARED_LIBRARY_NAME='-Xlinker -soname=[$]1'
+      SET_SHARED_LIBRARY_MAPFILE=''
+    elif test "x$OPENJDK_TARGET_OS" = xmacosx; then
       # Linking is different on MacOSX
       SHARED_LIBRARY_FLAGS="-dynamiclib -compatibility_version 1.0.0 -current_version 1.0.0 $PICFLAG"
       SET_EXECUTABLE_ORIGIN='-Xlinker -rpath -Xlinker @loader_path/.'
@@ -405,13 +414,19 @@ AC_DEFUN_ONCE([FLAGS_SETUP_COMPILER_FLAGS_FOR_JDK],
     CXXFLAGS_JDK="${CXXFLAGS_JDK} -qchars=signed -q64 -qfullpath -qsaveopt"
   elif test "x$TOOLCHAIN_TYPE" = xgcc -o "x$TOOLCHAIN_TYPE" = xclang; then
     LEGACY_HOST_CFLAGS="$LEGACY_HOST_CFLAGS -fstack-protector"
-    LEGACY_TARGET_CFLAGS="$LEGACY_TARGET_CFLAGS -fstack-protector"
     LEGACY_HOST_CXXFLAGS="$LEGACY_HOST_CXXFLAGS -fstack-protector"
-    LEGACY_TARGET_CXXFLAGS="$LEGACY_TARGET_CXXFLAGS -fstack-protector"
+    if test "x$OPENJDK_TARGET_OS" != xirix; then
+      # IRIX libc has no __stack_chk_fail/__stack_chk_guard.
+      LEGACY_TARGET_CFLAGS="$LEGACY_TARGET_CFLAGS -fstack-protector"
+      LEGACY_TARGET_CXXFLAGS="$LEGACY_TARGET_CXXFLAGS -fstack-protector"
+    fi
     if test "x$OPENJDK_TARGET_OS" != xmacosx; then
-      LDFLAGS_JDK="$LDFLAGS_JDK -Wl,-z,relro"
       LEGACY_HOST_LDFLAGS="$LEGACY_HOST_LDFLAGS -Wl,-z,relro"
-      LEGACY_TARGET_LDFLAGS="$LEGACY_TARGET_LDFLAGS -Wl,-z,relro"
+      if test "x$OPENJDK_TARGET_OS" != xirix; then
+        # No relro for IRIX rld.
+        LDFLAGS_JDK="$LDFLAGS_JDK -Wl,-z,relro"
+        LEGACY_TARGET_LDFLAGS="$LEGACY_TARGET_LDFLAGS -Wl,-z,relro"
+      fi
     fi
     $2CXXSTD_CXXFLAG="-std=gnu++98"
     FLAGS_CXX_COMPILER_CHECK_ARGUMENTS([[$]$2CXXSTD_CXXFLAG -Werror],
@@ -485,7 +500,11 @@ AC_DEFUN_ONCE([FLAGS_SETUP_COMPILER_FLAGS_FOR_JDK],
   if test "x$TOOLCHAIN_TYPE" = xgcc -o "x$TOOLCHAIN_TYPE" = xclang; then
     # these options are used for both C and C++ compiles
     CCXXFLAGS_JDK="$CCXXFLAGS $CCXXFLAGS_JDK -Wall -Wno-parentheses -Wextra -Wno-unused -Wno-unused-parameter -Wformat=2 \
-        -pipe -fstack-protector"
+        -pipe"
+    if test "x$OPENJDK_TARGET_OS" != xirix; then
+      # IRIX libc has no __stack_chk_fail/__stack_chk_guard.
+      CCXXFLAGS_JDK="$CCXXFLAGS_JDK -fstack-protector"
+    fi
     case $OPENJDK_TARGET_CPU_ARCH in
       arm )
         # on arm we don't prevent gcc to omit frame pointer but do prevent strict aliasing
@@ -659,6 +678,12 @@ AC_DEFUN_ONCE([FLAGS_SETUP_COMPILER_FLAGS_FOR_JDK],
     CCXXFLAGS_JDK="$CCXXFLAGS_JDK -D_ALLBSD_SOURCE"
   elif test "x$OPENJDK_TARGET_OS" = xlinux; then
     CCXXFLAGS_JDK="$CCXXFLAGS_JDK -D_GNU_SOURCE -D_REENTRANT -D_LARGEFILE64_SOURCE"
+  elif test "x$OPENJDK_TARGET_OS" = xirix; then
+    # Never _XOPEN_SOURCE/_POSIX_C_SOURCE: they turn off _SGIAPI (madvise, sa_sigaction, ...).
+    # (-DIRIX comes from the generic OS define above.)
+    CCXXFLAGS_JDK="$CCXXFLAGS_JDK -D_SGI_SOURCE -D_SGI_MP_SOURCE -D_SGI_REENTRANT_FUNCTIONS -D_REENTRANT"
+    # C++98 hides PRI*/SIZE_MAX/INT64_C without these.
+    CXXFLAGS_JDK="$CXXFLAGS_JDK -D__STDC_FORMAT_MACROS -D__STDC_LIMIT_MACROS -D__STDC_CONSTANT_MACROS"
   fi
 
   # Additional macosx handling
@@ -731,6 +756,11 @@ AC_DEFUN_ONCE([FLAGS_SETUP_COMPILER_FLAGS_FOR_JDK],
       if test -n "$HAS_GNU_HASH"; then
         LDFLAGS_JDK="${LDFLAGS_JDK} -Xlinker --hash-style=both "
       fi
+      if test "x$OPENJDK_TARGET_OS" = xirix; then
+        # -static-libgcc: GCC links libgcc_s.so.1 by default, and IRIX doesn't have it.
+        # (GCC's IRIX specs don't add libc to -shared links: LDFLAGS_JDKLIB_SUFFIX ends in -lc.)
+        LDFLAGS_JDK="${LDFLAGS_JDK} -Xlinker -z -Xlinker defs -static-libgcc"
+      fi
       if test "x$OPENJDK_TARGET_OS" = xlinux; then
         # And since we now know that the linker is gnu, then add:
         #   -z defs, to forbid undefined symbols in object files
@@ -770,6 +800,10 @@ AC_DEFUN_ONCE([FLAGS_SETUP_COMPILER_FLAGS_FOR_JDK],
     if test "x$TOOLCHAIN_TYPE" = xsolstudio; then
       LDFLAGS_JDKLIB_SUFFIX="$LDFLAGS_JDKLIB_SUFFIX -lc"
     fi
+    if test "x$OPENJDK_TARGET_OS" = xirix; then
+      # libc last, after libpthread: IRIX libpthread's symbols must win over libc's stubs.
+      LDFLAGS_JDKLIB_SUFFIX="$LDFLAGS_JDKLIB_SUFFIX -lpthread -lc"
+    fi
 
     LDFLAGS_JDKEXE="${LDFLAGS_JDK}"
     if test "x$OPENJDK_TARGET_OS" = xlinux; then
@@ -778,7 +812,8 @@ AC_DEFUN_ONCE([FLAGS_SETUP_COMPILER_FLAGS_FOR_JDK],
     if test "x$TOOLCHAIN_TYPE" = xgcc; then
       # Enabling pie on 32 bit builds prevents the JVM from allocating a continuous
       # java heap.
-      if test "x$OPENJDK_TARGET_CPU_BITS" != "x32"; then
+      # IRIX executables are not PIE (rld loads them at their link address).
+      if test "x$OPENJDK_TARGET_CPU_BITS" != "x32" && test "x$OPENJDK_TARGET_OS" != xirix; then
         LDFLAGS_JDKEXE="$LDFLAGS_JDKEXE -pie"
       fi
     fi

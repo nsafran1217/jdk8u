@@ -41,6 +41,7 @@ VALID_TOOLCHAINS_linux="gcc clang"
 VALID_TOOLCHAINS_solaris="solstudio"
 VALID_TOOLCHAINS_macosx="gcc clang"
 VALID_TOOLCHAINS_aix="xlc"
+VALID_TOOLCHAINS_irix="gcc"
 VALID_TOOLCHAINS_windows="microsoft"
 
 # Toolchain descriptions

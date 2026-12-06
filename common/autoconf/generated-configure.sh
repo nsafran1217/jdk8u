@@ -4102,6 +4102,8 @@ fi
 
 
 
+
+
 #
 # Copyright (c) 2011, 2012, Oracle and/or its affiliates. All rights reserved.
 # DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
@@ -4177,6 +4179,7 @@ VALID_TOOLCHAINS_linux="gcc clang"
 VALID_TOOLCHAINS_solaris="solstudio"
 VALID_TOOLCHAINS_macosx="gcc clang"
 VALID_TOOLCHAINS_aix="xlc"
+VALID_TOOLCHAINS_irix="gcc"
 VALID_TOOLCHAINS_windows="microsoft"
 
 # Toolchain descriptions
@@ -4419,7 +4422,7 @@ VS_TOOLSET_SUPPORTED_2022=true
 #CUSTOM_AUTOCONF_INCLUDE
 
 # Do not change or remove the following line, it is needed for consistency checks:
-DATE_WHEN_GENERATED=1779849897
+DATE_WHEN_GENERATED=1796520290
 
 ###############################################################################
 #
@@ -13835,6 +13838,11 @@ test -n "$target_alias" &&
       VAR_OS_API=posix
       VAR_OS_ENV=aix
       ;;
+    *irix*)
+      VAR_OS=irix
+      VAR_OS_API=posix
+      VAR_OS_ENV=irix
+      ;;
     *)
       as_fn_error $? "unsupported operating system $build_os" "$LINENO" 5
       ;;
@@ -13906,6 +13914,13 @@ test -n "$target_alias" &&
     sparcv9|sparc64)
       VAR_CPU=sparcv9
       VAR_CPU_ARCH=sparc
+      VAR_CPU_BITS=64
+      VAR_CPU_ENDIAN=big
+      ;;
+    mips64)
+      # IRIX N64 (big-endian). One HotSpot cpu/mips serves both endiannesses.
+      VAR_CPU=mips64
+      VAR_CPU_ARCH=mips
       VAR_CPU_BITS=64
       VAR_CPU_ENDIAN=big
       ;;
@@ -13991,6 +14006,11 @@ $as_echo "$OPENJDK_BUILD_OS-$OPENJDK_BUILD_CPU" >&6; }
       VAR_OS_API=posix
       VAR_OS_ENV=aix
       ;;
+    *irix*)
+      VAR_OS=irix
+      VAR_OS_API=posix
+      VAR_OS_ENV=irix
+      ;;
     *)
       as_fn_error $? "unsupported operating system $host_os" "$LINENO" 5
       ;;
@@ -14062,6 +14082,13 @@ $as_echo "$OPENJDK_BUILD_OS-$OPENJDK_BUILD_CPU" >&6; }
     sparcv9|sparc64)
       VAR_CPU=sparcv9
       VAR_CPU_ARCH=sparc
+      VAR_CPU_BITS=64
+      VAR_CPU_ENDIAN=big
+      ;;
+    mips64)
+      # IRIX N64 (big-endian). One HotSpot cpu/mips serves both endiannesses.
+      VAR_CPU=mips64
+      VAR_CPU_ARCH=mips
       VAR_CPU_BITS=64
       VAR_CPU_ENDIAN=big
       ;;
@@ -14291,7 +14318,8 @@ $as_echo "$COMPILE_TYPE" >&6; }
     A_LP64="LP64:="
     # -D_LP64=1 is only set on linux and mac. Setting on windows causes diff in
     # unpack200.exe
-    if test "x$OPENJDK_TARGET_OS" = xlinux || test "x$OPENJDK_TARGET_OS" = xmacosx; then
+    if test "x$OPENJDK_TARGET_OS" = xlinux || test "x$OPENJDK_TARGET_OS" = xmacosx ||
+        test "x$OPENJDK_TARGET_OS" = xirix; then
       ADD_LP64="-D_LP64=1"
     fi
   fi
@@ -20335,6 +20363,12 @@ fi
     elif test "x$OPENJDK_TARGET_OS" = xaix; then
       if test "x$enable_jfr" = "xyes"; then
         as_fn_error $? "AIX does not support JFR" "$LINENO" 5
+      else
+        ENABLE_JFR=false
+      fi
+    elif test "x$OPENJDK_TARGET_OS" = xirix; then
+      if test "x$enable_jfr" = "xyes"; then
+        as_fn_error $? "IRIX does not support JFR" "$LINENO" 5
       else
         ENABLE_JFR=false
       fi
@@ -42516,7 +42550,16 @@ fi
     C_FLAG_REORDER=''
     CXX_FLAG_REORDER=''
 
-    if test "x$OPENJDK_TARGET_OS" = xmacosx; then
+    if test "x$OPENJDK_TARGET_OS" = xirix; then
+      # IRIX rld has no $ORIGIN (it tries the literal path): the launcher sets
+      # LD_LIBRARY64_PATH instead. No version-script mapfiles (as on AIX): rld knows no
+      # symbol versioning, and the JDK 8 libraries work with everything exported.
+      SHARED_LIBRARY_FLAGS='-shared'
+      SET_EXECUTABLE_ORIGIN=''
+      SET_SHARED_LIBRARY_ORIGIN=''
+      SET_SHARED_LIBRARY_NAME='-Xlinker -soname=$1'
+      SET_SHARED_LIBRARY_MAPFILE=''
+    elif test "x$OPENJDK_TARGET_OS" = xmacosx; then
       # Linking is different on MacOSX
       SHARED_LIBRARY_FLAGS="-dynamiclib -compatibility_version 1.0.0 -current_version 1.0.0 $PICFLAG"
       SET_EXECUTABLE_ORIGIN='-Xlinker -rpath -Xlinker @loader_path/.'
@@ -42719,13 +42762,19 @@ fi
     CXXFLAGS_JDK="${CXXFLAGS_JDK} -qchars=signed -q64 -qfullpath -qsaveopt"
   elif test "x$TOOLCHAIN_TYPE" = xgcc -o "x$TOOLCHAIN_TYPE" = xclang; then
     LEGACY_HOST_CFLAGS="$LEGACY_HOST_CFLAGS -fstack-protector"
-    LEGACY_TARGET_CFLAGS="$LEGACY_TARGET_CFLAGS -fstack-protector"
     LEGACY_HOST_CXXFLAGS="$LEGACY_HOST_CXXFLAGS -fstack-protector"
-    LEGACY_TARGET_CXXFLAGS="$LEGACY_TARGET_CXXFLAGS -fstack-protector"
+    if test "x$OPENJDK_TARGET_OS" != xirix; then
+      # IRIX libc has no __stack_chk_fail/__stack_chk_guard.
+      LEGACY_TARGET_CFLAGS="$LEGACY_TARGET_CFLAGS -fstack-protector"
+      LEGACY_TARGET_CXXFLAGS="$LEGACY_TARGET_CXXFLAGS -fstack-protector"
+    fi
     if test "x$OPENJDK_TARGET_OS" != xmacosx; then
-      LDFLAGS_JDK="$LDFLAGS_JDK -Wl,-z,relro"
       LEGACY_HOST_LDFLAGS="$LEGACY_HOST_LDFLAGS -Wl,-z,relro"
-      LEGACY_TARGET_LDFLAGS="$LEGACY_TARGET_LDFLAGS -Wl,-z,relro"
+      if test "x$OPENJDK_TARGET_OS" != xirix; then
+        # No relro for IRIX rld.
+        LDFLAGS_JDK="$LDFLAGS_JDK -Wl,-z,relro"
+        LEGACY_TARGET_LDFLAGS="$LEGACY_TARGET_LDFLAGS -Wl,-z,relro"
+      fi
     fi
     CXXSTD_CXXFLAG="-std=gnu++98"
 
@@ -42856,7 +42905,11 @@ fi
   if test "x$TOOLCHAIN_TYPE" = xgcc -o "x$TOOLCHAIN_TYPE" = xclang; then
     # these options are used for both C and C++ compiles
     CCXXFLAGS_JDK="$CCXXFLAGS $CCXXFLAGS_JDK -Wall -Wno-parentheses -Wextra -Wno-unused -Wno-unused-parameter -Wformat=2 \
-        -pipe -fstack-protector"
+        -pipe"
+    if test "x$OPENJDK_TARGET_OS" != xirix; then
+      # IRIX libc has no __stack_chk_fail/__stack_chk_guard.
+      CCXXFLAGS_JDK="$CCXXFLAGS_JDK -fstack-protector"
+    fi
     case $OPENJDK_TARGET_CPU_ARCH in
       arm )
         # on arm we don't prevent gcc to omit frame pointer but do prevent strict aliasing
@@ -43449,6 +43502,12 @@ $as_echo "$supports" >&6; }
     CCXXFLAGS_JDK="$CCXXFLAGS_JDK -D_ALLBSD_SOURCE"
   elif test "x$OPENJDK_TARGET_OS" = xlinux; then
     CCXXFLAGS_JDK="$CCXXFLAGS_JDK -D_GNU_SOURCE -D_REENTRANT -D_LARGEFILE64_SOURCE"
+  elif test "x$OPENJDK_TARGET_OS" = xirix; then
+    # Never _XOPEN_SOURCE/_POSIX_C_SOURCE: they turn off _SGIAPI (madvise, sa_sigaction, ...).
+    # (-DIRIX comes from the generic OS define above.)
+    CCXXFLAGS_JDK="$CCXXFLAGS_JDK -D_SGI_SOURCE -D_SGI_MP_SOURCE -D_SGI_REENTRANT_FUNCTIONS -D_REENTRANT"
+    # C++98 hides PRI*/SIZE_MAX/INT64_C without these.
+    CXXFLAGS_JDK="$CXXFLAGS_JDK -D__STDC_FORMAT_MACROS -D__STDC_LIMIT_MACROS -D__STDC_CONSTANT_MACROS"
   fi
 
   # Additional macosx handling
@@ -43521,6 +43580,11 @@ $as_echo "$supports" >&6; }
       if test -n "$HAS_GNU_HASH"; then
         LDFLAGS_JDK="${LDFLAGS_JDK} -Xlinker --hash-style=both "
       fi
+      if test "x$OPENJDK_TARGET_OS" = xirix; then
+        # -static-libgcc: GCC links libgcc_s.so.1 by default, and IRIX doesn't have it.
+        # (GCC's IRIX specs don't add libc to -shared links: LDFLAGS_JDKLIB_SUFFIX ends in -lc.)
+        LDFLAGS_JDK="${LDFLAGS_JDK} -Xlinker -z -Xlinker defs -static-libgcc"
+      fi
       if test "x$OPENJDK_TARGET_OS" = xlinux; then
         # And since we now know that the linker is gnu, then add:
         #   -z defs, to forbid undefined symbols in object files
@@ -43560,6 +43624,10 @@ $as_echo "$supports" >&6; }
     if test "x$TOOLCHAIN_TYPE" = xsolstudio; then
       LDFLAGS_JDKLIB_SUFFIX="$LDFLAGS_JDKLIB_SUFFIX -lc"
     fi
+    if test "x$OPENJDK_TARGET_OS" = xirix; then
+      # libc last, after libpthread: IRIX libpthread's symbols must win over libc's stubs.
+      LDFLAGS_JDKLIB_SUFFIX="$LDFLAGS_JDKLIB_SUFFIX -lpthread -lc"
+    fi
 
     LDFLAGS_JDKEXE="${LDFLAGS_JDK}"
     if test "x$OPENJDK_TARGET_OS" = xlinux; then
@@ -43568,7 +43636,8 @@ $as_echo "$supports" >&6; }
     if test "x$TOOLCHAIN_TYPE" = xgcc; then
       # Enabling pie on 32 bit builds prevents the JVM from allocating a continuous
       # java heap.
-      if test "x$OPENJDK_TARGET_CPU_BITS" != "x32"; then
+      # IRIX executables are not PIE (rld loads them at their link address).
+      if test "x$OPENJDK_TARGET_CPU_BITS" != "x32" && test "x$OPENJDK_TARGET_OS" != xirix; then
         LDFLAGS_JDKEXE="$LDFLAGS_JDKEXE -pie"
       fi
     fi
@@ -44024,6 +44093,16 @@ $as_echo "alsa pulse" >&6; }
   if test "x$OPENJDK_TARGET_OS" = xaix; then
     { $as_echo "$as_me:${as_lineno-$LINENO}: checking what is not needed on AIX?" >&5
 $as_echo_n "checking what is not needed on AIX?... " >&6; }
+    ALSA_NOT_NEEDED=yes
+    PULSE_NOT_NEEDED=yes
+    { $as_echo "$as_me:${as_lineno-$LINENO}: result: alsa pulse" >&5
+$as_echo "alsa pulse" >&6; }
+  fi
+
+  if test "x$OPENJDK_TARGET_OS" = xirix; then
+    # IRIX audio is dmedia/AL, not ALSA: no libjsound for now.
+    { $as_echo "$as_me:${as_lineno-$LINENO}: checking what is not needed on IRIX?" >&5
+$as_echo_n "checking what is not needed on IRIX?... " >&6; }
     ALSA_NOT_NEEDED=yes
     PULSE_NOT_NEEDED=yes
     { $as_echo "$as_me:${as_lineno-$LINENO}: result: alsa pulse" >&5
