@@ -4113,6 +4113,21 @@ jint Arguments::parse(const JavaVMInitArgs* args) {
 
 jint Arguments::apply_ergo() {
 
+#ifdef TARGET_OS_FAMILY_irix
+  // IRIX caps a process's address space at rlimit_vmem (2 GB on the Octanes, systune). The
+  // default reservations (1 GB of compressed class space, 120 MB of code cache, the heap) left
+  // malloc too little: C2 failed in ChunkPool::allocate compiling a 41 KB method (FarBranch;
+  // the JDK 25 port's lesson too). Smaller defaults, as ergonomic values (tiered sizing
+  // multiplies a default ReservedCodeCacheSize by five), before Metaspace::ergo_initialize
+  // takes the class space size.
+  if (FLAG_IS_DEFAULT(CompressedClassSpaceSize)) {
+    FLAG_SET_ERGO(uintx, CompressedClassSpaceSize, 128 * M);
+  }
+  if (FLAG_IS_DEFAULT(ReservedCodeCacheSize)) {
+    FLAG_SET_ERGO(uintx, ReservedCodeCacheSize, 64 * M);
+  }
+#endif
+
   // Set flags based on ergonomics.
   set_ergonomics_flags();
 
