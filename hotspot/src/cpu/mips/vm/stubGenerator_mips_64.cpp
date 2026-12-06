@@ -973,7 +973,11 @@ class StubGenerator: public StubCodeGenerator {
 
     __ move(T8, end_count);
     __ daddiu(AT, end_count, -3);
-    __ blez(AT, l_copy_suffix);
+    // IRIX: 1-3 bytes left go to l_copy_byte, which copies end_count bytes below the end
+    // pointers. Loongson branched to l_copy_suffix, which expects the pointers stepped down by
+    // 4 (as the word loop leaves them): it copied from end + 3 down, past the region, then
+    // l_copy_byte copied end_count more (ArrayCopyCheck: byte overlap len 5 sp 5 dp 9).
+    __ blez(AT, l_copy_byte);
     __ delayed()->nop();
 
     //__ andi(T8, T8, 3);
