@@ -395,11 +395,6 @@ void VM_Version::get_processor_features() {
     FLAG_SET_DEFAULT(UseCountTrailingZerosInstructionMIPS64, 0);
   }
 
-  if (TieredCompilation) {
-    if (!FLAG_IS_DEFAULT(TieredCompilation))
-      warning("TieredCompilation not supported");
-    FLAG_SET_DEFAULT(TieredCompilation, false);
-  }
 
   char buf[256];
   bool is_unknown_loongson_cpu = is_loongson() && !is_gs464() && !is_gs464e() && !is_gs264() && !supports_cpucfg();
