@@ -671,8 +671,276 @@ static void *java_start(Thread *thread) {
   return 0;
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// PC sampling (-XX:+UnlockDiagnosticVMOptions -XX:PCSampleFile=FILE)
+//
+// SpeedShop's pcsamp only sees the DSOs, not JIT-compiled code. sprofil(2) (which it uses)
+// takes any address ranges: the kernel adds a clock tick to the bucket of whichever thread's
+// pc it interrupts. Here: the code cache (a bucket per 16 bytes), libjvm's text (per 8 bytes),
+// every other loaded object's text (per 16 bytes; rescanned after each os::dll_load, so a
+// library LWJGL dlopens itself shows up at the next JDK library load) and an overflow bucket for
+// the rest. Started when the VM thread is created (the code cache exists by then) or
+// PCSampleDelay seconds later, written at exit (atexit) as text; the
+// code cache map (/tmp/perf-<pid>.map, written by pcs_dump: JDK 8 has no DumpPerfMapAtExit)
+// names the compiled code. Ported from the JDK 25 port (2026-12-06).
+// tools/jitprof.py reads both.
+
+// From <sys/profil.h>, which can't be included here: its profil() conflicts with <unistd.h>'s.
+struct prof {
+  void*          pr_base;     // buffer base
+  unsigned       pr_size;     // buffer size (bytes)
+  __psunsigned_t pr_off;      // pc offset
+  unsigned       pr_scale;    // pc scaling: bucket byte offset = ((pc - pr_off) * pr_scale) >> 16
+};
+#define PROF_UINT 0x0002      // 32-bit buckets
+#define PROF_FAST 0x0004      // PROF_FAST_CNT (10) samples per clock tick
+extern "C" int sprofil(struct prof*, int, struct timeval*, unsigned int);
+
+namespace {
+struct PCSampleRegion {
+  const char* name;      // "codecache", "libjvm" or "dso"
+  address base;
+  size_t size;
+  int bucket_bytes;
+  uint32_t* counts;
+  uint64_t elf_vaddr;    // the ELF address of base (DSOs), for symbols
+  char path[JVM_MAXPATHLEN];
+};
+}
+
+static const int PCS_MAX_REGIONS = 48;
+static PCSampleRegion pcs_regions[PCS_MAX_REGIONS];
+static int pcs_nregions = 0;
+static uint32_t pcs_overflow[1];
+static struct timeval pcs_tick;
+static char pcs_file[JVM_MAXPATHLEN];
+static bool pcs_started = false;     // the flag was seen (buffers, atexit)
+static bool pcs_armed = false;       // sprofil is counting
+static double pcs_armed_at = 0;      // os::elapsedTime() when counting began
+static pthread_mutex_t pcs_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static uint32_t* pcs_buffer(size_t bytes) {
+  int fd = ::open("/dev/zero", O_RDWR);
+  if (fd < 0) return NULL;
+  void* p = ::mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE, fd, 0);
+  ::close(fd);
+  return p == MAP_FAILED ? NULL : (uint32_t*)p;
+}
+
+static bool pcs_have_region(address base) {
+  for (int i = 0; i < pcs_nregions; i++) {
+    if (pcs_regions[i].base == base) return true;
+  }
+  return false;
+}
+
+static void pcs_add_region(const char* name, address base, size_t size, int bucket_bytes,
+                           uint64_t elf_vaddr, const char* path) {
+  if (pcs_nregions == PCS_MAX_REGIONS || pcs_have_region(base)) return;
+  PCSampleRegion* r = &pcs_regions[pcs_nregions];
+  r->counts = pcs_buffer(size / bucket_bytes * sizeof(uint32_t));
+  if (r->counts == NULL) {
+    warning("PCSampleFile: no memory for the buckets of %s", path);
+    return;
+  }
+  r->name = name;
+  r->base = base;
+  r->size = size;
+  r->bucket_bytes = bucket_bytes;
+  r->elf_vaddr = elf_vaddr;
+  jio_snprintf(r->path, sizeof(r->path), "%s", path);
+  pcs_nregions++;
+}
+
+// The executable segment of the object that contains addr, from its program headers.
+static void pcs_add_object_of(address addr) {
+  Dl_info dli;
+  if (dladdr(addr, &dli) == 0 || dli.dli_fbase == NULL) return;
+  const Elf64_Ehdr* eh = (const Elf64_Ehdr*)dli.dli_fbase;
+  if (memcmp(eh->e_ident, ELFMAG, SELFMAG) != 0 || eh->e_ident[EI_CLASS] != ELFCLASS64) return;
+  const Elf64_Phdr* ph = (const Elf64_Phdr*)((const char*)eh + eh->e_phoff);
+  uint64_t first = UINT64_MAX;
+  for (int i = 0; i < eh->e_phnum; i++) {
+    if (ph[i].p_type == PT_LOAD && ph[i].p_vaddr < first) first = ph[i].p_vaddr;
+  }
+  for (int i = 0; i < eh->e_phnum; i++) {
+    if (ph[i].p_type == PT_LOAD && (ph[i].p_flags & PF_X)) {
+      address text = (address)dli.dli_fbase + (ph[i].p_vaddr - first);
+      bool jvm = strstr(dli.dli_fname, "libjvm") != NULL;
+      pcs_add_region(jvm ? "libjvm" : "dso", text, ph[i].p_memsz, jvm ? 8 : 16, ph[i].p_vaddr,
+                     dli.dli_fname);
+      return;
+    }
+  }
+}
+
+// Every executable mapping of the process (/proc PIOCMAP_SGI) that belongs to a loaded object.
+static void pcs_scan_objects() {
+  char path[32];
+  jio_snprintf(path, sizeof(path), "/proc/%d", (int)getpid());
+  int fd = ::open(path, O_RDONLY);
+  if (fd < 0) return;
+  prmap_sgi_t* map = read_proc_maps(fd);
+  if (map != NULL) {
+    for (int i = 0; map[i].pr_size != 0; i++) {
+      address lo = (address)map[i].pr_vaddr;
+      if ((map[i].pr_mflags & MA_EXEC) != 0 && !CodeCache::contains(lo)) {
+        pcs_add_object_of(lo);
+      }
+    }
+    ::free(map);
+  }
+  ::close(fd);
+}
+
+// The code cache map, in the format of JDK 25's DumpPerfMapAtExit ("START SIZE NAME level=N",
+// level 1-3 C1, 4 C2; other blobs without a level), for tools/jitprof.py.
+static FILE* pcs_map_file = NULL;
+
+static void pcs_map_blob(CodeBlob* cb) {
+  if (cb->is_nmethod()) {
+    nmethod* nm = (nmethod*)cb;
+    if (!nm->is_alive() || nm->method() == NULL) return;
+    char name[1024];
+    nm->method()->name_and_sig_as_C_string(name, sizeof(name));
+    ::fprintf(pcs_map_file, "0x%016lx 0x%016lx %s level=%d\n", (unsigned long)cb->code_begin(),
+              (unsigned long)cb->code_size(), name, nm->comp_level());
+  } else {
+    ::fprintf(pcs_map_file, "0x%016lx 0x%016lx %s\n", (unsigned long)cb->code_begin(),
+              (unsigned long)cb->code_size(), cb->name());
+  }
+}
+
+static void pcs_write_map() {
+  char path[64];
+  jio_snprintf(path, sizeof(path), "/tmp/perf-%d.map", (int)::getpid());
+  pcs_map_file = ::fopen(path, "w");
+  if (pcs_map_file == NULL) return;
+  CodeCache::blobs_do(pcs_map_blob);
+  ::fclose(pcs_map_file);
+  pcs_map_file = NULL;
+}
+
+static void pcs_dump() {
+  struct prof off;
+  off.pr_base = NULL; off.pr_size = 0; off.pr_off = 0; off.pr_scale = 0;
+  sprofil(&off, 1, NULL, 0);                  // stop
+  FILE* f = ::fopen(pcs_file, "w");
+  if (f == NULL) return;
+  ::fprintf(f, "# PCSampleFile (os_irix.cpp): tools/jitprof.py\n");
+  ::fprintf(f, "pid %d\n", (int)::getpid());
+  ::fprintf(f, "tick_us %ld\n", (long)pcs_tick.tv_usec);
+  ::fprintf(f, "window %.1f %.1f\n", pcs_armed_at, os::elapsedTime());
+  ::fprintf(f, "overflow %u\n", pcs_overflow[0]);
+  for (int i = 0; i < pcs_nregions; i++) {
+    PCSampleRegion* r = &pcs_regions[i];
+    ::fprintf(f, "region %d %s 0x%lx 0x%lx %d 0x%lx %s\n", i, r->name, (unsigned long)r->base,
+              (unsigned long)r->size, r->bucket_bytes, (unsigned long)r->elf_vaddr, r->path);
+  }
+  for (int i = 0; i < pcs_nregions; i++) {
+    PCSampleRegion* r = &pcs_regions[i];
+    size_t n = r->size / r->bucket_bytes;
+    for (size_t k = 0; k < n; k++) {
+      if (r->counts[k] != 0) {
+        ::fprintf(f, "%d 0x%lx %u\n", i, (unsigned long)(r->base + k * r->bucket_bytes), r->counts[k]);
+      }
+    }
+  }
+  // The machine code of the code-cache blobs with at least 0.1% of the code cache's samples
+  // (jitprof.py --annotate disassembles them): "code START HEXBYTES".
+  PCSampleRegion* cc = &pcs_regions[0];
+  size_t nb = cc->size / cc->bucket_bytes;
+  uint64_t total = 0;
+  for (size_t k = 0; k < nb; k++) total += cc->counts[k];
+  uint64_t threshold = MAX2((uint64_t)2, total / 1000);
+  address last_dumped = NULL;
+  for (size_t k = 0; k < nb; k++) {
+    if (cc->counts[k] == 0) continue;
+    address pc = cc->base + k * cc->bucket_bytes;
+    CodeBlob* cb = CodeCache::find_blob_unsafe(pc);
+    if (cb == NULL || cb->code_begin() == last_dumped) continue;
+    uint64_t sum = 0;
+    size_t k1 = (size_t)(cb->code_begin() - cc->base) / cc->bucket_bytes;
+    size_t k2 = MIN2(nb, (size_t)(cb->code_end() - cc->base) / cc->bucket_bytes + 1);
+    for (size_t j = k1; j < k2; j++) sum += cc->counts[j];
+    if (sum < threshold || cb->code_size() > 1024 * 1024) continue;
+    last_dumped = cb->code_begin();
+    ::fprintf(f, "code 0x%lx ", (unsigned long)cb->code_begin());
+    for (address a = cb->code_begin(); a < cb->code_end(); a++) ::fprintf(f, "%02x", *a);
+    ::fprintf(f, "\n");
+  }
+  ::fclose(f);
+  pcs_write_map();
+}
+
+// (Re)start sprofil over the regions known now: at the start (or after PCSampleDelay), and
+// after each library load (os::dll_load). The buckets keep their counts across restarts.
+static void pcs_arm() {
+  pthread_mutex_lock(&pcs_lock);
+  pcs_scan_objects();
+  struct prof pr[PCS_MAX_REGIONS + 1];
+  int n = 0;
+  for (int i = 0; i < pcs_nregions; i++, n++) {
+    PCSampleRegion* r = &pcs_regions[i];
+    pr[n].pr_base = r->counts;
+    pr[n].pr_size = (unsigned)(r->size / r->bucket_bytes * sizeof(uint32_t));
+    pr[n].pr_off = (__psunsigned_t)r->base;
+    pr[n].pr_scale = (unsigned)(0x10000 * sizeof(uint32_t) / r->bucket_bytes);
+  }
+  pr[n].pr_base = pcs_overflow; pr[n].pr_size = sizeof(pcs_overflow);
+  pr[n].pr_off = 0; pr[n].pr_scale = 0x0002;     // the overflow bucket: last
+  n++;
+  // PROF_FAST (1 ms ticks) is opt-in: with it, Minecraft on biggreen twice died with user
+  // registers (at, a2, t3) zeroed between two instructions in the interpreter, 36 and 137 s
+  // into sampling; without the sampler it never has. Suspected kernel bug, not proven.
+  if (sprofil(pr, n, &pcs_tick, PROF_UINT | (PCSampleFast ? PROF_FAST : 0)) != 0) {
+    warning("PCSampleFile: sprofil failed (%s)", ::strerror(errno));
+  } else {
+    if (!pcs_armed) pcs_armed_at = os::elapsedTime();
+    pcs_armed = true;
+    if (PrintMiscellaneous && Verbose) {
+      tty->print_cr("PCSampleFile %s: %d regions, a sample every %ld us", pcs_file, pcs_nregions,
+                    (long)pcs_tick.tv_usec);
+    }
+  }
+  pthread_mutex_unlock(&pcs_lock);
+}
+
+static void* pcs_delay_thread(void*) {
+  ::sleep((unsigned)PCSampleDelay);
+  pcs_arm();
+  return NULL;
+}
+
+static void pcs_start() {
+  if (PCSampleFile == NULL || pcs_started) return;
+  pcs_started = true;
+  if (!Arguments::copy_expand_pid(PCSampleFile, strlen(PCSampleFile), pcs_file, sizeof(pcs_file))) {
+    return;
+  }
+  // The code cache: reserved, not all used; untouched buckets cost no memory.
+  pcs_add_region("codecache", CodeCache::low_bound(),
+                 pointer_delta(CodeCache::high_bound(), CodeCache::low_bound(), 1), 16, 0, "-");
+  pcs_add_object_of(CAST_FROM_FN_PTR(address, pcs_start));      // libjvm first
+  ::atexit(pcs_dump);
+  if (PCSampleDelay > 0) {
+    pthread_t tid;
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+    pthread_create(&tid, &attr, pcs_delay_thread, NULL);
+    pthread_attr_destroy(&attr);
+  } else {
+    pcs_arm();
+  }
+}
+
 bool os::create_thread(Thread* thread, ThreadType thr_type, size_t stack_size) {
   assert(thread->osthread() == NULL, "caller responsible");
+
+  if (thr_type == os::vm_thread) {
+    pcs_start();                                 // -XX:PCSampleFile (the code cache exists now)
+  }
 
   // Allocate the OSThread object
   OSThread* osthread = new OSThread(NULL, NULL);
@@ -1358,6 +1626,7 @@ void * os::dll_load(const char *filename, char *ebuf, int ebuflen)
   if (result != NULL) {
     // Successful loading
     irix_check_page_zero(filename);
+    if (pcs_armed) pcs_arm();                    // -XX:PCSampleFile: sample the new objects too
     return result;
   }
 
@@ -2995,6 +3264,11 @@ static void irix_set_page_size() {
 // this is called _after_ the global arguments have been parsed
 jint os::init_2(void)
 {
+  if (PCSampleFile != NULL && FLAG_IS_DEFAULT(UseCodeCacheFlushing)) {
+    // Keep every nmethod, so the map written at exit covers all of them.
+    FLAG_SET_DEFAULT(UseCodeCacheFlushing, false);
+  }
+
   // The thread that creates the VM (the launcher's main thread) also needs gradual
   // underflow (os_irix_<cpu>.cpp).
   os::Irix::init_thread_fpu_state();

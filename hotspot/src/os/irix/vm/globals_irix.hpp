@@ -45,7 +45,21 @@
           "vehicle, not multiplexed). Threads that use OpenGL need "    \
           "it: libGL's per-thread page (page 0, which rld maps "        \
           "MAP_LOCAL) vanishes from an unbound thread when another "    \
-          "thread forks (tools/gate/glpage.c)")
+          "thread forks (tools/gate/glpage.c)")                         \
+                                                                        \
+  diagnostic(ccstr, PCSampleFile, NULL,                                 \
+          "IRIX: sample the pc of every thread (sprofil) over the code "\
+          "cache, libjvm and the other loaded objects; write the "      \
+          "histogram to this file at exit (%p: the pid) and the code "  \
+          "cache map to /tmp/perf-<pid>.map (tools/jitprof.py)")        \
+                                                                        \
+  diagnostic(intx, PCSampleDelay, 0,                                    \
+          "With PCSampleFile: start sampling this many seconds after "  \
+          "VM start")                                                   \
+                                                                        \
+  diagnostic(bool, PCSampleFast, false,                                 \
+          "With PCSampleFile: sample every 1 ms (sprofil PROF_FAST) "   \
+          "instead of every 10 ms")
 
 //
 // Defines Irix-specific default values. The flags are available on all
