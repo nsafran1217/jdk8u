@@ -1,0 +1,17 @@
+os_family = irix
+
+arch = zero
+
+arch_model = zero
+
+os_arch = irix_zero
+
+os_arch_model = irix_zero
+
+lib_arch = zero
+
+compiler = gcc
+
+gnu_dis_arch = zero
+
+sysdefs = -DIRIX -D_SGI_SOURCE -D_SGI_MP_SOURCE -D_SGI_REENTRANT_FUNCTIONS -D_REENTRANT -DCC_INTERP -DZERO -D@ZERO_ARCHDEF@ -DZERO_LIBARCH=\"@ZERO_LIBARCH@\"

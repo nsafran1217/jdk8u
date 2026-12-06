@@ -96,7 +96,7 @@ class RegMask VALUE_OBJ_CLASS_SPEC {
     // on the stack (stack registers) up to some interesting limit.  Methods
     // that need more parameters will NOT be compiled.  On Intel, the limit
     // is something like 90+ parameters.
-    int _A[RM_SIZE];
+    int _RM_A[RM_SIZE];
   };
 
   enum {
@@ -133,14 +133,14 @@ public:
     FORALL_BODY
 #   undef BODY
     int dummy = 0 ) {
-#   define BODY(I) _A[I] = a##I;
+#   define BODY(I) _RM_A[I] = a##I;
     FORALL_BODY
 #   undef BODY
   }
 
   // Handy copying constructor
   RegMask( RegMask *rm ) {
-#   define BODY(I) _A[I] = rm->_A[I];
+#   define BODY(I) _RM_A[I] = rm->_RM_A[I];
     FORALL_BODY
 #   undef BODY
   }
@@ -154,26 +154,26 @@ public:
   // Check for register being in mask
   int Member( OptoReg::Name reg ) const {
     assert( reg < CHUNK_SIZE, "" );
-    return _A[reg>>_LogWordBits] & (1<<(reg&(_WordBits-1)));
+    return _RM_A[reg>>_LogWordBits] & (1<<(reg&(_WordBits-1)));
   }
 
   // The last bit in the register mask indicates that the mask should repeat
   // indefinitely with ONE bits.  Returns TRUE if mask is infinite or
   // unbounded in size.  Returns FALSE if mask is finite size.
-  int is_AllStack() const { return _A[RM_SIZE-1] >> (_WordBits-1); }
+  int is_AllStack() const { return _RM_A[RM_SIZE-1] >> (_WordBits-1); }
 
   // Work around an -xO3 optimization problme in WS6U1. The old way:
-  //   void set_AllStack() { _A[RM_SIZE-1] |= (1<<(_WordBits-1)); }
-  // will cause _A[RM_SIZE-1] to be clobbered, not updated when set_AllStack()
+  //   void set_AllStack() { _RM_A[RM_SIZE-1] |= (1<<(_WordBits-1)); }
+  // will cause _RM_A[RM_SIZE-1] to be clobbered, not updated when set_AllStack()
   // follows an Insert() loop, like the one found in init_spill_mask(). Using
-  // Insert() instead works because the index into _A in computed instead of
+  // Insert() instead works because the index into _RM_A in computed instead of
   // constant.  See bug 4665841.
   void set_AllStack() { Insert(OptoReg::Name(CHUNK_SIZE-1)); }
 
   // Test for being a not-empty mask.
   int is_NotEmpty( ) const {
     int tmp = 0;
-#   define BODY(I) tmp |= _A[I];
+#   define BODY(I) tmp |= _RM_A[I];
     FORALL_BODY
 #   undef BODY
     return tmp;
@@ -182,7 +182,7 @@ public:
   // Find lowest-numbered register from mask, or BAD if mask is empty.
   OptoReg::Name find_first_elem() const {
     int base, bits;
-#   define BODY(I) if( (bits = _A[I]) != 0 ) base = I<<_LogWordBits; else
+#   define BODY(I) if( (bits = _RM_A[I]) != 0 ) base = I<<_LogWordBits; else
     FORALL_BODY
 #   undef BODY
       { base = OptoReg::Bad; bits = 1<<0; }
@@ -191,7 +191,7 @@ public:
   // Get highest-numbered register from mask, or BAD if mask is empty.
   OptoReg::Name find_last_elem() const {
     int base, bits;
-#   define BODY(I) if( (bits = _A[RM_SIZE-1-I]) != 0 ) base = (RM_SIZE-1-I)<<_LogWordBits; else
+#   define BODY(I) if( (bits = _RM_A[RM_SIZE-1-I]) != 0 ) base = (RM_SIZE-1-I)<<_LogWordBits; else
     FORALL_BODY
 #   undef BODY
       { base = OptoReg::Bad; bits = 1<<0; }
@@ -255,7 +255,7 @@ public:
   // Fast overlap test.  Non-zero if any registers in common.
   int overlap( const RegMask &rm ) const {
     return
-#   define BODY(I) (_A[I] & rm._A[I]) |
+#   define BODY(I) (_RM_A[I] & rm._RM_A[I]) |
     FORALL_BODY
 #   undef BODY
     0 ;
@@ -267,14 +267,14 @@ public:
 
   // Clear a register mask
   void Clear( ) {
-#   define BODY(I) _A[I] = 0;
+#   define BODY(I) _RM_A[I] = 0;
     FORALL_BODY
 #   undef BODY
   }
 
   // Fill a register mask with 1's
   void Set_All( ) {
-#   define BODY(I) _A[I] = -1;
+#   define BODY(I) _RM_A[I] = -1;
     FORALL_BODY
 #   undef BODY
   }
@@ -282,32 +282,32 @@ public:
   // Insert register into mask
   void Insert( OptoReg::Name reg ) {
     assert( reg < CHUNK_SIZE, "" );
-    _A[reg>>_LogWordBits] |= (1<<(reg&(_WordBits-1)));
+    _RM_A[reg>>_LogWordBits] |= (1<<(reg&(_WordBits-1)));
   }
 
   // Remove register from mask
   void Remove( OptoReg::Name reg ) {
     assert( reg < CHUNK_SIZE, "" );
-    _A[reg>>_LogWordBits] &= ~(1<<(reg&(_WordBits-1)));
+    _RM_A[reg>>_LogWordBits] &= ~(1<<(reg&(_WordBits-1)));
   }
 
   // OR 'rm' into 'this'
   void OR( const RegMask &rm ) {
-#   define BODY(I) this->_A[I] |= rm._A[I];
+#   define BODY(I) this->_RM_A[I] |= rm._RM_A[I];
     FORALL_BODY
 #   undef BODY
   }
 
   // AND 'rm' into 'this'
   void AND( const RegMask &rm ) {
-#   define BODY(I) this->_A[I] &= rm._A[I];
+#   define BODY(I) this->_RM_A[I] &= rm._RM_A[I];
     FORALL_BODY
 #   undef BODY
   }
 
   // Subtract 'rm' from 'this'
   void SUBTRACT( const RegMask &rm ) {
-#   define BODY(I) _A[I] &= ~rm._A[I];
+#   define BODY(I) _RM_A[I] &= ~rm._RM_A[I];
     FORALL_BODY
 #   undef BODY
   }

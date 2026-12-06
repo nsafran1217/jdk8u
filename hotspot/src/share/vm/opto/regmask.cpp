@@ -165,8 +165,8 @@ int RegMask::num_registers(uint ireg) {
 OptoReg::Name RegMask::find_first_pair() const {
   verify_pairs();
   for( int i = 0; i < RM_SIZE; i++ ) {
-    if( _A[i] ) {               // Found some bits
-      int bit = _A[i] & -_A[i]; // Extract low bit
+    if( _RM_A[i] ) {               // Found some bits
+      int bit = _RM_A[i] & -_RM_A[i]; // Extract low bit
       // Convert to bit number, return hi bit in pair
       return OptoReg::Name((i<<_LogWordBits)+find_lowest_bit(bit)+1);
     }
@@ -178,10 +178,10 @@ OptoReg::Name RegMask::find_first_pair() const {
 // Clear out partial bits; leave only bit pairs
 void RegMask::clear_to_pairs() {
   for( int i = 0; i < RM_SIZE; i++ ) {
-    int bits = _A[i];
+    int bits = _RM_A[i];
     bits &= ((bits & 0x55555555)<<1); // 1 hi-bit set for each pair
     bits |= (bits>>1);          // Smear 1 hi-bit into a pair
-    _A[i] = bits;
+    _RM_A[i] = bits;
   }
   verify_pairs();
 }
@@ -190,10 +190,10 @@ void RegMask::clear_to_pairs() {
 // Smear out partial bits; leave only bit pairs
 void RegMask::smear_to_pairs() {
   for( int i = 0; i < RM_SIZE; i++ ) {
-    int bits = _A[i];
+    int bits = _RM_A[i];
     bits |= ((bits & 0x55555555)<<1); // Smear lo bit hi per pair
     bits |= ((bits & 0xAAAAAAAA)>>1); // Smear hi bit lo per pair
-    _A[i] = bits;
+    _RM_A[i] = bits;
   }
   verify_pairs();
 }
@@ -202,7 +202,7 @@ void RegMask::smear_to_pairs() {
 bool RegMask::is_aligned_pairs() const {
   // Assert that the register mask contains only bit pairs.
   for( int i = 0; i < RM_SIZE; i++ ) {
-    int bits = _A[i];
+    int bits = _RM_A[i];
     while( bits ) {             // Check bits for pairing
       int bit = bits & -bits;   // Extract low bit
       // Low bit is not odd means its mis-aligned.
@@ -222,10 +222,10 @@ int RegMask::is_bound1() const {
   if( is_AllStack() ) return false;
   int bit = -1;                 // Set to hold the one bit allowed
   for( int i = 0; i < RM_SIZE; i++ ) {
-    if( _A[i] ) {               // Found some bits
+    if( _RM_A[i] ) {               // Found some bits
       if( bit != -1 ) return false; // Already had bits, so fail
-      bit = _A[i] & -_A[i];     // Extract 1 bit from mask
-      if( bit != _A[i] ) return false; // Found many bits, so fail
+      bit = _RM_A[i] & -_RM_A[i];     // Extract 1 bit from mask
+      if( bit != _RM_A[i] ) return false; // Found many bits, so fail
     }
   }
   // True for both the empty mask and for a single bit
@@ -239,16 +239,16 @@ int RegMask::is_bound_pair() const {
 
   int bit = -1;                 // Set to hold the one bit allowed
   for( int i = 0; i < RM_SIZE; i++ ) {
-    if( _A[i] ) {               // Found some bits
+    if( _RM_A[i] ) {               // Found some bits
       if( bit != -1 ) return false; // Already had bits, so fail
-      bit = _A[i] & -(_A[i]);   // Extract 1 bit from mask
+      bit = _RM_A[i] & -(_RM_A[i]);   // Extract 1 bit from mask
       if( (bit << 1) != 0 ) {   // Bit pair stays in same word?
-        if( (bit | (bit<<1)) != _A[i] )
+        if( (bit | (bit<<1)) != _RM_A[i] )
           return false;         // Require adjacent bit pair and no more bits
       } else {                  // Else its a split-pair case
-        if( bit != _A[i] ) return false; // Found many bits, so fail
+        if( bit != _RM_A[i] ) return false; // Found many bits, so fail
         i++;                    // Skip iteration forward
-        if( i >= RM_SIZE || _A[i] != 1 )
+        if( i >= RM_SIZE || _RM_A[i] != 1 )
           return false; // Require 1 lo bit in next word
       }
     }
@@ -265,8 +265,8 @@ static int low_bits[3] = { 0x55555555, 0x11111111, 0x01010101 };
 OptoReg::Name RegMask::find_first_set(const int size) const {
   verify_sets(size);
   for (int i = 0; i < RM_SIZE; i++) {
-    if (_A[i]) {                // Found some bits
-      int bit = _A[i] & -_A[i]; // Extract low bit
+    if (_RM_A[i]) {                // Found some bits
+      int bit = _RM_A[i] & -_RM_A[i]; // Extract low bit
       // Convert to bit number, return hi bit in pair
       return OptoReg::Name((i<<_LogWordBits)+find_lowest_bit(bit)+(size-1));
     }
@@ -282,7 +282,7 @@ void RegMask::clear_to_sets(const int size) {
   assert(is_power_of_2(size), "sanity");
   int low_bits_mask = low_bits[size>>2];
   for (int i = 0; i < RM_SIZE; i++) {
-    int bits = _A[i];
+    int bits = _RM_A[i];
     int sets = (bits & low_bits_mask);
     for (int j = 1; j < size; j++) {
       sets = (bits & (sets<<1)); // filter bits which produce whole sets
@@ -294,7 +294,7 @@ void RegMask::clear_to_sets(const int size) {
         sets |= (sets>>4);       // Smear 4 hi-bits into a set
       }
     }
-    _A[i] = sets;
+    _RM_A[i] = sets;
   }
   verify_sets(size);
 }
@@ -307,7 +307,7 @@ void RegMask::smear_to_sets(const int size) {
   assert(is_power_of_2(size), "sanity");
   int low_bits_mask = low_bits[size>>2];
   for (int i = 0; i < RM_SIZE; i++) {
-    int bits = _A[i];
+    int bits = _RM_A[i];
     int sets = 0;
     for (int j = 0; j < size; j++) {
       sets |= (bits & low_bits_mask);  // collect partial bits
@@ -320,7 +320,7 @@ void RegMask::smear_to_sets(const int size) {
         sets |= (sets<<4);       // Smear 4 lo-bits into a set
       }
     }
-    _A[i] = sets;
+    _RM_A[i] = sets;
   }
   verify_sets(size);
 }
@@ -333,7 +333,7 @@ bool RegMask::is_aligned_sets(const int size) const {
   int low_bits_mask = low_bits[size>>2];
   // Assert that the register mask contains only bit sets.
   for (int i = 0; i < RM_SIZE; i++) {
-    int bits = _A[i];
+    int bits = _RM_A[i];
     while (bits) {              // Check bits for pairing
       int bit = bits & -bits;   // Extract low bit
       // Low bit is not odd means its mis-aligned.
@@ -357,24 +357,24 @@ int RegMask::is_bound_set(const int size) const {
   assert(1 <= size && size <= 8, "update low bits table");
   int bit = -1;                 // Set to hold the one bit allowed
   for (int i = 0; i < RM_SIZE; i++) {
-    if (_A[i] ) {               // Found some bits
+    if (_RM_A[i] ) {               // Found some bits
       if (bit != -1)
        return false;            // Already had bits, so fail
-      bit = _A[i] & -_A[i];     // Extract low bit from mask
+      bit = _RM_A[i] & -_RM_A[i];     // Extract low bit from mask
       int hi_bit = bit << (size-1); // high bit
       if (hi_bit != 0) {        // Bit set stays in same word?
         int set = hi_bit + ((hi_bit-1) & ~(bit-1));
-        if (set != _A[i])
+        if (set != _RM_A[i])
           return false;         // Require adjacent bit set and no more bits
       } else {                  // Else its a split-set case
-        if (((-1) & ~(bit-1)) != _A[i])
+        if (((-1) & ~(bit-1)) != _RM_A[i])
           return false;         // Found many bits, so fail
         i++;                    // Skip iteration forward and check high part
         // The lower 24 bits should be 0 since it is split case and size <= 8.
         int set = bit>>24;
         set = set & -set; // Remove sign extension.
         set = (((set << size) - 1) >> 8);
-        if (i >= RM_SIZE || _A[i] != set)
+        if (i >= RM_SIZE || _RM_A[i] != set)
           return false; // Require expected low bits in next word
       }
     }
@@ -403,10 +403,10 @@ uint RegMask::Size() const {
   uint sum = 0;
   for( int i = 0; i < RM_SIZE; i++ )
     sum +=
-      bitsInByte[(_A[i]>>24) & 0xff] +
-      bitsInByte[(_A[i]>>16) & 0xff] +
-      bitsInByte[(_A[i]>> 8) & 0xff] +
-      bitsInByte[ _A[i]      & 0xff];
+      bitsInByte[(_RM_A[i]>>24) & 0xff] +
+      bitsInByte[(_RM_A[i]>>16) & 0xff] +
+      bitsInByte[(_RM_A[i]>> 8) & 0xff] +
+      bitsInByte[ _RM_A[i]      & 0xff];
   return sum;
 }
 

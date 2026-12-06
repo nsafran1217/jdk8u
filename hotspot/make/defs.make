@@ -194,6 +194,10 @@ ifeq ($(OS),)
   HOST := $(shell uname -n)
 endif
 
+# IRIX is only cross-built: take it from configure (hotspot-spec.gmk), not uname.
+ifeq ($(OPENJDK_TARGET_OS), irix)
+  OSNAME=irix
+else
 # If not SunOS, not Linux not BSD and not AIX, assume Windows
 ifneq ($(OS), Linux)
   ifneq ($(OS), SunOS)
@@ -212,6 +216,7 @@ ifneq ($(OS), Linux)
 else
   OSNAME=linux
 endif
+endif # irix
 
 # Determinations of default make arguments and platform specific settings
 MAKE_ARGS=

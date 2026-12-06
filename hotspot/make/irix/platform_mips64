@@ -1,0 +1,17 @@
+os_family = irix
+
+arch = mips
+
+arch_model = mips_64
+
+os_arch = irix_mips
+
+os_arch_model = irix_mips_64
+
+lib_arch = mips64
+
+compiler = gcc
+
+gnu_dis_arch = mips64
+
+sysdefs = -DIRIX -D_SGI_SOURCE -D_SGI_MP_SOURCE -D_SGI_REENTRANT_FUNCTIONS -D_REENTRANT -DMIPS64
