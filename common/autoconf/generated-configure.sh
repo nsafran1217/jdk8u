@@ -4422,7 +4422,7 @@ VS_TOOLSET_SUPPORTED_2022=true
 #CUSTOM_AUTOCONF_INCLUDE
 
 # Do not change or remove the following line, it is needed for consistency checks:
-DATE_WHEN_GENERATED=1796520290
+DATE_WHEN_GENERATED=1796523931
 
 ###############################################################################
 #
@@ -46943,6 +46943,11 @@ $as_echo "dynamic" >&6; }
       { $as_echo "$as_me:${as_lineno-$LINENO}: result: static" >&5
 $as_echo "static" >&6; }
     fi
+  fi
+  if test "x$OPENJDK_TARGET_OS" = xirix; then
+    # IRIX has no libstdc++.so (nor libgcc_s.so): every C++ library (libfontmanager, libsunec,
+    # libunpack) takes libstdc++ statically, as libjvm does (hotspot/make/irix).
+    LIBCXX="$LIBCXX -static-libstdc++"
   fi
 
 

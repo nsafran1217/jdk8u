@@ -821,6 +821,11 @@ AC_DEFUN_ONCE([LIB_SETUP_STATIC_LINK_LIBSTDCPP],
       AC_MSG_RESULT([static])
     fi
   fi
+  if test "x$OPENJDK_TARGET_OS" = xirix; then
+    # IRIX has no libstdc++.so (nor libgcc_s.so): every C++ library (libfontmanager, libsunec,
+    # libunpack) takes libstdc++ statically, as libjvm does (hotspot/make/irix).
+    LIBCXX="$LIBCXX -static-libstdc++"
+  fi
   AC_SUBST(STATIC_CXX_SETTING)
 
   if test "x$JVM_VARIANT_ZERO" = xtrue || test "x$JVM_VARIANT_ZEROSHARK" = xtrue; then
